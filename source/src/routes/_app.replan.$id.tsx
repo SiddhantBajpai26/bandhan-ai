@@ -1,7 +1,7 @@
 import { createFileRoute, Link, notFound, redirect, useNavigate, useRouter } from "@tanstack/react-router";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { addDays, format, parseISO } from "date-fns";
-import { ArrowRight, Check, CheckCircle2, Clock, Loader2, Pencil, Sparkles, X } from "lucide-react";
+import { ArrowRight, Check, CheckCircle2, Clock, Loader2, Pencil, RotateCcw, Sparkles, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,7 @@ import { printingDelay, vendorById } from "@/data/wedding";
 import { fmtDate, slackLabel } from "@/lib/format";
 import { appHead } from "@/lib/meta";
 import { approveTaskChange, previewTaskChange } from "@/lib/plan.functions";
+import { getImpactInsight } from "@/lib/ai.functions";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
@@ -51,9 +52,16 @@ function Replan() {
   const [approving, setApproving] = useState(false);
   const newDate = date as string;
 
+  const queryClient = useQueryClient();
+  // AI explanation/options load separately; the computed preview below never waits for them.
+  const insightKey = ["impact-insight", plan.wedding.id, plan.scheduleVersion, id, newDate];
+  const insight = useQuery({ queryKey: insightKey, queryFn: () => getImpactInsight({ data: { taskKey: id, newDate } }), staleTime: Infinity });
+  const retryInsight = async () => queryClient.setQueryData(insightKey, await getImpactInsight({ data: { taskKey: id, newDate, force: true } }));
+  const aiOptions = insight.data?.status === "ok" ? insight.data.options.length : 0;
+
   const input = { taskKey: id, newDate, optionId: optionId ?? null, ...(Object.keys(mod).length ? { modification: mod } : {}) };
   const q = useQuery({
-    queryKey: ["change-preview", plan.wedding.id, plan.scheduleVersion, input],
+    queryKey: ["change-preview", plan.wedding.id, plan.scheduleVersion, aiOptions, input],
     queryFn: () => previewTaskChange({ data: input }),
     placeholderData: keepPreviousData,
   });
@@ -138,10 +146,17 @@ function Replan() {
             <div className="mt-3 flex gap-3">
               <Sparkles className="mt-1 h-5 w-5 shrink-0 text-gold" />
               <div>
-                {change.demoStory ? (
-                  <><AiLabel>AI explanation</AiLabel><p className="mt-2 font-serif text-xl leading-snug">“{printingDelay.aiExplanation}”</p></>
+                <AiLabel>AI explanation</AiLabel>
+                {!insight.data ? (
+                  <p className="mt-2 flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Bandhan AI is explaining the impact…</p>
+                ) : insight.data.status === "ok" ? (
+                  <p className="mt-2 font-serif text-xl leading-snug">“{insight.data.explanation}”</p>
                 ) : (
-                  <p className="font-serif text-xl leading-snug">{moved === 0 ? "No other task depends on this date." : `${moved} task${moved === 1 ? "" : "s"} move with this change.`}</p>
+                  <div className="mt-2 text-sm">
+                    <p className="font-semibold">Explanation unavailable right now.</p>
+                    <p className="mt-1 text-muted-foreground">{moved === 0 ? "No other task depends on this date." : `${moved} task${moved === 1 ? "" : "s"} move with this change.`} The impact shown is calculated without AI and is accurate.</p>
+                    <Button variant="outline" size="sm" className="mt-2 rounded-full" onClick={retryInsight}><RotateCcw className="mr-1 h-3.5 w-3.5" />Try again</Button>
+                  </div>
                 )}
               </div>
             </div>
@@ -158,9 +173,14 @@ function Replan() {
               {change.options.length > 0 && <AiLabel />}
             </div>
             {change.options.length === 0 ? (
-              <p className="mt-4 rounded-2xl border border-dashed p-4 text-sm text-muted-foreground">
-                No recovery options for this kind of change yet. You can approve the new date as it is, or dismiss it. Suggested options for every task are coming in a later update.
-              </p>
+              change.delayDays > 0 && !insight.data ? (
+                <p className="mt-4 flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Bandhan AI is proposing recovery options…</p>
+              ) : (
+                <div className="mt-4 rounded-2xl border border-dashed p-4 text-sm text-muted-foreground">
+                  <p>{change.delayDays <= 0 ? "This change doesn't delay anything, so no recovery is needed." : insight.data?.status === "unavailable" ? "Suggested options are unavailable right now." : "Bandhan AI found no option that holds up against your schedule."} You can approve the new date as it is, or dismiss it.</p>
+                  {change.delayDays > 0 && insight.data?.status === "unavailable" && <Button variant="outline" size="sm" className="mt-2 rounded-full" onClick={retryInsight}><RotateCcw className="mr-1 h-3.5 w-3.5" />Try again</Button>}
+                </div>
+              )
             ) : (
               <div className="mt-4 space-y-2.5">
                 {change.options.map((o) => (
@@ -171,9 +191,17 @@ function Replan() {
                       {o.recommended && <span className="shrink-0 rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-primary-foreground">Recommended</span>}
                     </div>
                     <p className="mt-1 text-sm text-muted-foreground">{o.summary}</p>
-                    <p className="mt-2 text-xs"><span className="font-semibold">Trade-off:</span> {o.tradeoff} · <span className="font-semibold">{o.cost}</span></p>
+                    <p className="mt-2 text-xs"><span className="font-semibold">Trade-off:</span> {o.tradeoff}{o.cost && <> · <span className="font-semibold">{o.cost}</span></>}</p>
+                    {"result" in o && <p className="mt-1 text-xs text-muted-foreground">Calculated if approved: {(o as { result: { conflicts: number; atRisk: number } }).result.conflicts} conflict · {(o as { result: { conflicts: number; atRisk: number } }).result.atRisk} at risk</p>}
                   </button>
                 ))}
+                {change.options.every((o) => o.id.startsWith("ai-")) && (
+                  <button type="button" onClick={() => { setOptionId(null); setMod({}); setModifying(false); }}
+                    className={cn("w-full rounded-2xl border p-4 text-left text-sm transition", change.optionId === null ? "border-primary bg-accent/40 ring-1 ring-primary" : "hover:border-primary/40")}>
+                    <p className="font-semibold">Keep the new date as it is</p>
+                    <p className="mt-1 text-muted-foreground">No recovery: approve the change exactly as previewed.</p>
+                  </button>
+                )}
               </div>
             )}
           </Panel>

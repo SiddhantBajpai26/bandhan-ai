@@ -1,6 +1,7 @@
 import { createFileRoute, redirect, useNavigate, useRouter } from "@tanstack/react-router";
-import { Check, Loader2, Pencil, X } from "lucide-react";
-import { useState } from "react";
+import { Check, Loader2, Pencil, RotateCcw, X } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -14,6 +15,7 @@ import { homeFor } from "@/lib/access";
 import { getSessionContext } from "@/lib/auth.functions";
 import { fmtDate } from "@/lib/format";
 import { activatePlan, decidePlanItems, editPlanItem, getPlanReview } from "@/lib/plan.functions";
+import { ensurePlanReasons } from "@/lib/ai.functions";
 import type { ReviewItem } from "@/lib/plan.server";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
@@ -54,6 +56,13 @@ function PlanReview() {
   const [editing, setEditing] = useState<ReviewItem | null>(null);
   const titles = new Map(review.items.filter((i) => i.kind === "task").map((i) => [i.key, (i.payload as ProposedTask).title]));
   const reviewed = review.items.filter((i) => i.decision !== "pending").length;
+  const queryClient = useQueryClient();
+  // AI dependency reasons arrive after the plan is on screen; review and Activate never wait for them.
+  const reasons = useQuery({ queryKey: ["plan-reasons", review.generationId], queryFn: () => ensurePlanReasons({ data: {} }), staleTime: Infinity });
+  const retryReasons = async () => queryClient.setQueryData(["plan-reasons", review.generationId], await ensurePlanReasons({ data: { force: true } }));
+  useEffect(() => {
+    if (reasons.data?.status === "ok" && reasons.data.updated > 0) void router.invalidate();
+  }, [reasons.data, router]);
 
   const run = async (key: string, action: () => Promise<{ ok: boolean; error?: string }>) => {
     setBusy(key);
@@ -89,6 +98,15 @@ function PlanReview() {
           Based on a {fmtDate(review.wedding.weddingDate)} wedding in {review.wedding.city} with {review.eventCount} events and {review.wedding.guestCount} guests. Review each item. Dependencies are proposals until you confirm them;
           once confirmed, Bandhan AI uses fixed rules (not AI) to calculate schedule impact.
         </p>
+
+        {!reasons.data ? (
+          <p className="mt-6 flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Bandhan AI is writing the reason behind each dependency…</p>
+        ) : reasons.data.status === "unavailable" && (
+          <div className="mt-6 flex flex-wrap items-center gap-3 rounded-2xl border border-dashed p-4 text-sm">
+            <p className="flex-1 text-muted-foreground">AI-written reasons are unavailable right now, so standard reasons are shown. You can review and activate your plan as normal.</p>
+            <Button variant="outline" size="sm" className="rounded-full" onClick={retryReasons}><RotateCcw className="mr-1 h-3.5 w-3.5" />Try again</Button>
+          </div>
+        )}
 
         <div className="mt-8 space-y-8">
           {groups.map((g) => (

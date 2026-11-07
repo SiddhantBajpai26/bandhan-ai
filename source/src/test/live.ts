@@ -57,3 +57,21 @@ export function liveHarness(prefix: string) {
 
   return { admin, email, createUser, signIn, cleanup, appUp, get };
 }
+
+/** The Priya & Rahul fixture wedding, built through the same template + activation path as the seed. */
+export async function fixtureWedding(h: ReturnType<typeof liveHarness>, members: { userId: string; role: "Couple" | "Partner" | "Planner" | "Family"; personKey: string }[]) {
+  const { buildPlanFromTemplate, OWNER_SLOTS, TEMPLATE_VERSION } = await import("@/data/plan-template");
+  const owners = Object.fromEntries(OWNER_SLOTS.map((s) => [s, { key: s, name: s }])) as Parameters<typeof buildPlanFromTemplate>[0]["owners"];
+  const plan = buildPlanFromTemplate({ weddingDate: "2027-02-14", eventKeys: ["haldi", "mehendi", "sangeet", "reception"], guestCount: 300, owners, fixture: true });
+  const { data, error } = await h.admin.rpc("create_wedding_with_plan", { p: {
+    coupleNames: "Test & Fixture", partnerA: "A", partnerB: "B", city: "Jaipur", weddingDate: "2027-02-14", guestCount: 300, budgetInr: 0,
+    planningMode: "DIY / Family-led", hasPlanner: true, templateVersion: TEMPLATE_VERSION,
+    memberships: members.map((m) => ({ ...m, displayName: m.personKey })),
+    events: plan.events, items: plan.items.map((i) => ({ ...i, decision: "accepted" })),
+  } as unknown as import("@/integrations/supabase/types").Json });
+  if (error) throw error;
+  const created = data as { weddingId: string; generationId: string };
+  const act = await h.admin.rpc("activate_plan", { p_generation: created.generationId, p_actor: members[0]!.userId });
+  if (act.error) throw act.error;
+  return created.weddingId;
+}

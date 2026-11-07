@@ -15,6 +15,42 @@ export type Database = {
   }
   public: {
     Tables: {
+      ai_outputs: {
+        Row: {
+          cache_key: string
+          created_at: string
+          error: string
+          id: string
+          kind: string
+          model: string
+          output: Json
+          status: string
+          wedding_id: string
+        }
+        Insert: {
+          cache_key: string
+          created_at?: string
+          error?: string
+          id?: string
+          kind: string
+          model?: string
+          output?: Json
+          status: string
+          wedding_id: string
+        }
+        Update: {
+          cache_key?: string
+          created_at?: string
+          error?: string
+          id?: string
+          kind?: string
+          model?: string
+          output?: Json
+          status?: string
+          wedding_id?: string
+        }
+        Relationships: []
+      }
       audit_events: {
         Row: {
           action: string

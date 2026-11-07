@@ -6,7 +6,7 @@ Details: `CLAUDE_CODE_HANDOFF.md` §6 (engine), §7 (persistence, schema, server
 - **Frontend + server:** TanStack Start v1 (React 19, TanStack Router file routes, TanStack Query), TypeScript, Vite 8 via `@lovable.dev/vite-tanstack-config`.
 - **UI:** Tailwind CSS v4, shadcn/Radix primitives in `src/components/ui`, Lucide icons, Sonner toasts, date-fns.
 - **Backend:** Supabase (own project, Mumbai `ap-south-1`): Postgres + Auth (email OTP + Google). Session in cookies via `@supabase/ssr`, read on the server by `src/integrations/supabase/server.server.ts`. Migrations via Drizzle (`drizzle/`, `drizzle.config.ts`, uses `SUPABASE_DB_URL`).
-- **AI:** server-side only, structured outputs, provider decided in Phase 4.
+- **AI:** Google Gemini (gemini-3.5-flash-lite, Interactions API), server-only in `src/lib/ai.server.ts`; output validated by `src/data/ai-checks.ts`; cached in `ai_outputs`. Explains/proposes only; engine owns all numbers.
 - **Tests:** Vitest. **Build target:** Cloudflare-style Worker (not Node).
 - **Tooling:** run from `source/`. Use `npm run dev -- --port 8080`; Bun via `npx --yes bun@latest` if needed.
 

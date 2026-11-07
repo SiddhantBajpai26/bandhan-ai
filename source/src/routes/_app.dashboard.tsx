@@ -1,9 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowRight, CalendarDays, CheckCircle2, OctagonAlert, Store, Users, Wallet, Zap } from "lucide-react";
+import { ArrowRight, CalendarDays, CheckCircle2, Loader2, OctagonAlert, RotateCcw, Store, Users, Wallet, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { AiLabel, Panel, StatusBadge } from "@/components/wedflow/status";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useDemo, useEvents, usePlan, useSchedule } from "@/data/store";
+import { getBriefing } from "@/lib/ai.functions";
 import { budget, guestSummary, printingDelay, vendors } from "@/data/wedding";
 import { addDays, format, parseISO } from "date-fns";
 import { daysFromToday, fmtDate, inrShort } from "@/lib/format";
@@ -18,7 +20,8 @@ function Dashboard() {
   const events = useEvents();
   const demo = useDemo();
   const schedule = useSchedule();
-  const { wedding, lastChange, isDemoWedding, tasks } = usePlan();
+  const { wedding, lastChange, isDemoWedding, tasks, people, scheduleVersion } = usePlan();
+  const queryClient = useQueryClient();
   const days = daysFromToday(wedding.weddingDate);
   const open = schedule.filter((t) => t.status !== "Done");
   const done = schedule.length - open.length;
@@ -33,17 +36,12 @@ function Dashboard() {
   const paid = budget.reduce((a, b) => a + b.paid, 0);
   const counts = (["On Track", "At Risk", "Delayed", "Blocked"] as const).map((s) => [s, schedule.filter((t) => t.status === s).length + (s === "At Risk" ? conflicts.length : 0)] as const);
 
-  const briefing = activeAlert
-    ? [
-        { text: "Printing is 7 days late. 3 tasks downstream are now in conflict.", to: "replan" },
-        { text: "Décor contract with Genda Phool is still unsigned. ₹4.2L deposit due 20 Dec.", to: "decor-contract" },
-        { text: "131 guests haven't RSVP'd. Reminders should go out after invitations are dispatched.", to: "guests" },
-      ]
-    : [
-        { text: resolved ? "Recovery plan approved. Digital invites unlock RSVPs on time." : "Invitation design is due in 14 days. Approval and printing follow straight after.", to: resolved ? "message" : "invite-design" },
-        { text: "Décor contract with Genda Phool is still unsigned. ₹4.2L deposit due 20 Dec.", to: "decor-contract" },
-        { text: "Photographer choice is pending. Two Lens & Light packages are shortlisted.", to: "photographer" },
-      ];
+  // AI briefing loads after the page; the computed numbers above never wait for it.
+  const briefing = useQuery({ queryKey: ["briefing", wedding.id, scheduleVersion], queryFn: () => getBriefing({ data: {} }), staleTime: Infinity });
+  const retryBriefing = async () => queryClient.setQueryData(["briefing", wedding.id, scheduleVersion], await getBriefing({ data: { force: true } }));
+  // Recommended actions are calculated, not AI: the most urgent open tasks by status, then due date.
+  const rank: Record<string, number> = { Conflict: 0, Delayed: 1, "At Risk": 2, Blocked: 3, "On Track": 4 };
+  const actions = open.slice().sort((a, b) => (rank[a.status] ?? 9) - (rank[b.status] ?? 9) || a.newDue.localeCompare(b.newDue)).slice(0, 4);
 
   return (
     <div className="space-y-6">
@@ -69,13 +67,24 @@ function Dashboard() {
         <Panel className="border-gold/40">
           <div className="flex items-center justify-between">
             <AiLabel>Today's briefing</AiLabel>
-            <span className="text-xs text-muted-foreground">Updated 7:00 am</span>
+            <span className="text-xs text-muted-foreground">{briefing.data?.status === "ok" ? `Updated ${format(parseISO(briefing.data.generatedAt), "h:mm a")}` : ""}</span>
           </div>
-          <h2 className="mt-3 text-2xl font-semibold">3 things need your attention</h2>
+          {!briefing.data ? (
+            <p className="mt-4 flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Writing today's briefing…</p>
+          ) : briefing.data.status === "unavailable" ? (
+            <div className="mt-4 rounded-xl border border-dashed p-4 text-sm">
+              <p className="font-semibold">Today's briefing is unavailable right now.</p>
+              <p className="mt-1 text-muted-foreground">Everything else on this page is calculated without AI and is up to date.</p>
+              <Button variant="outline" size="sm" className="mt-3 rounded-full" onClick={retryBriefing}><RotateCcw className="mr-1 h-3.5 w-3.5" />Try again</Button>
+            </div>
+          ) : briefing.data.items.length === 0 ? (
+            <p className="mt-4 text-sm text-muted-foreground">Nothing needs your attention today.</p>
+          ) : (<>
+          <h2 className="mt-3 text-2xl font-semibold">{briefing.data.items.length} thing{briefing.data.items.length === 1 ? "" : "s"} need{briefing.data.items.length === 1 ? "s" : ""} your attention</h2>
           <ol className="mt-4 space-y-3">
-            {briefing.map((b, i) => (
-              <li key={i}>
-                <BriefingLink to={b.to}>
+            {briefing.data.items.map((b, i) => (
+              <li key={b.taskKey}>
+                <BriefingLink to={b.taskKey}>
                   <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-bold text-primary">{i + 1}</span>
                   <span className="text-sm">{b.text}</span>
                   <ArrowRight className="ml-auto h-4 w-4 shrink-0 text-muted-foreground" />
@@ -83,6 +92,7 @@ function Dashboard() {
               </li>
             ))}
           </ol>
+          </>)}
         </Panel>
       </div>
 
@@ -123,23 +133,17 @@ function Dashboard() {
         <Panel className="lg:col-span-2">
           <div className="flex items-center justify-between">
             <h2 className="text-2xl font-semibold">Recommended actions</h2>
-            <AiLabel />
+            <span className="text-xs text-muted-foreground">Calculated from your schedule</span>
           </div>
           <div className="mt-4 divide-y">
-            {[
-              activeAlert
-                ? { title: "Resolve printing delay", sub: "Choose 1 of 3 recovery options", to: "replan" as const, status: "Conflict" as const }
-                : { title: "Approve invitation design", sub: "Priya · due 20 Nov", to: "invite-design", status: "On Track" as const },
-              { title: "Sign décor contract", sub: "Priya · due 15 Nov", to: "decor-contract", status: "On Track" as const },
-              { title: "Unblock outfit fittings", sub: "Waiting on designer's date", to: "outfits", status: "Blocked" as const },
-              { title: "Review 3 planner proposals", sub: "From Meera Kapoor", to: "approvals" as const, status: "On Track" as const },
-            ].map((a) => (
-              <BriefingLink key={a.title} to={a.to} className="py-3">
+            {actions.length === 0 && <p className="py-3 text-sm text-muted-foreground">No open tasks.</p>}
+            {actions.map((t) => (
+              <BriefingLink key={t.id} to={t.id} className="py-3">
                 <div className="flex-1">
-                  <p className="font-semibold">{a.title}</p>
-                  <p className="text-xs text-muted-foreground">{a.sub}</p>
+                  <p className="font-semibold">{t.title}</p>
+                  <p className="text-xs text-muted-foreground">{people.find((p) => p.id === t.ownerId)?.name ?? t.ownerName} · due {fmtDate(t.newDue)}</p>
                 </div>
-                <StatusBadge status={a.status} />
+                <StatusBadge status={t.status} />
                 <ArrowRight className="h-4 w-4 text-muted-foreground" />
               </BriefingLink>
             ))}

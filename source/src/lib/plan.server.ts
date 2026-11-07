@@ -8,8 +8,9 @@ import {
   buildPlanFromTemplate, EVENT_KEYS, TEMPLATE_VERSION,
   type OwnerSlot, type PlanItem, type ProposedEdge, type ProposedMilestone, type ProposedTask,
 } from "@/data/plan-template";
-import type { BaseStatus, Dependency, Person, Priority, Task, Wedding, WeddingEvent } from "@/data/types";
-import { affectedReasons, changeUpdates, delayFor, modifiedAdjustments, recoveryOptionsFor, type ChangeOption } from "@/data/change";
+import type { BaseStatus, Dependency, Person, Priority, RecoveryOption, Task, Wedding, WeddingEvent } from "@/data/types";
+import { affectedReasons, changeUpdates, delayFor, modifiedAdjustments, recoveryOptionsFor, toChangeOption, type ChangeOption } from "@/data/change";
+import type { OptionResult } from "@/data/ai-checks";
 import { printingDelay, wedding as demoWedding } from "@/data/wedding";
 import type { AuthContext, WeddingRole } from "./access";
 
@@ -110,6 +111,16 @@ export async function loadPlan(db: Db, weddingId: string): Promise<PlanData> {
 
 // ---------- Changing a task's date: preview (read-only) and approve (transactional) ----------
 
+/** AI-proposed options, already validated and engine-checked when generated (src/lib/ai.server.ts). */
+export type AiOption = RecoveryOption & { result: OptionResult };
+export const impactCacheKey = (version: number, taskKey: string, newDate: string) => `${version}:${taskKey}:${newDate}`;
+
+/** Cached AI options for a change. Read-only: never calls the model (preview and approval stay instant). */
+async function cachedAiOptions(db: Db, weddingId: string, cacheKey: string): Promise<AiOption[]> {
+  const { data } = await db.from("ai_outputs").select("status, output").eq("wedding_id", weddingId).eq("kind", "impact").eq("cache_key", cacheKey).maybeSingle();
+  return data?.status === "ok" ? ((data.output as { options?: AiOption[] }).options ?? []) : [];
+}
+
 export const changeSchema = z.object({
   taskKey: z.string().min(1).max(64),
   newDate: z.string().refine(isISODate, "Choose a valid date."),
@@ -143,7 +154,11 @@ async function computeChange(db: Db, weddingId: string, raw: unknown): Promise<R
   if (!task) return fail("That task isn't part of your plan.");
   const delayDays = delayFor(task, input.newDate);
   try {
-    const options = recoveryOptionsFor(plan.tasks, plan.dependencies, task.id, delayDays);
+    let options: ChangeOption[] = recoveryOptionsFor(plan.tasks, plan.dependencies, task.id, delayDays);
+    if (!options.length && delayDays > 0) {
+      const ai = await cachedAiOptions(db, weddingId, impactCacheKey(plan.scheduleVersion, task.id, input.newDate));
+      options = ai.map((o) => toChangeOption(o, plan.tasks, delayDays));
+    }
     const option = options.find((o) => o.id === input.optionId) ?? null;
     if (input.optionId && !option) return fail("That recovery option doesn't apply to this change.");
     let adjustments = option?.adjustments ?? {};
@@ -200,7 +215,8 @@ export async function approveTaskChange(admin: Db, db: Db, auth: AuthContext | n
   if (!r.ok) return (await versionNow()) !== parsed.data.expectedVersion ? fail(APPROVE_ERRORS["STALE_VERSION"] as string) : r;
   const { change, updates } = r;
   if (change.scheduleVersion !== parsed.data.expectedVersion) return fail(APPROVE_ERRORS["STALE_VERSION"] as string);
-  if (change.options.length > 0 && !change.optionId) return fail("Choose one of the recovery options first.");
+  // The fixed printing options require a choice; with AI-proposed options the couple may still approve the date as-is.
+  if (change.options.some((o) => !o.id.startsWith("ai-")) && !change.optionId) return fail("Choose one of the recovery options first.");
   if (updates.updates.length === 0 && updates.removedEdges.length === 0) return fail("This doesn't change anything in your schedule.");
 
   const option = change.options.find((o) => o.id === change.optionId);

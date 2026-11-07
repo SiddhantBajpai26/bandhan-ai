@@ -25,13 +25,19 @@ export function recoveryOptionsFor(tasks: Task[], deps: Dependency[], taskKey: s
     const fits = (a.removedEdges ?? []).every((k) => edgeKeys.has(k)) && Object.keys(a.deadlineShifts ?? {}).every((k) => taskKeys.has(k));
     if (!fits) return [];
     if (a.delayDays !== undefined && a.delayDays >= delayDays) return []; // expediting can't help a short slip
-    const title = (k: string) => tasks.find((t) => t.id === k)?.title ?? k;
-    const editable: EditableField[] = [
-      ...(a.delayDays !== undefined ? [{ path: "delayDays", label: "Delay after expediting (days)", min: 0, max: delayDays - 1, value: a.delayDays }] : []),
-      ...Object.entries(a.deadlineShifts ?? {}).map(([k, v]) => ({ path: `deadlineShifts.${k}`, label: `Extend “${title(k)}” deadline by (days)`, min: 0, max: MAX_SHIFT, value: v })),
-    ];
-    return [{ ...o, editable }];
+    return [toChangeOption(o, tasks, delayDays)];
   });
+}
+
+/** Any option (fixed or AI-proposed): its delay and deadline-extension numbers are what "Modify" may change. */
+export function toChangeOption(o: RecoveryOption, tasks: Task[], delayDays: number): ChangeOption {
+  const a = o.adjustments;
+  const title = (k: string) => tasks.find((t) => t.id === k)?.title ?? k;
+  const editable: EditableField[] = [
+    ...(a.delayDays !== undefined ? [{ path: "delayDays", label: "Delay after expediting (days)", min: 0, max: Math.max(0, delayDays - 1), value: a.delayDays }] : []),
+    ...Object.entries(a.deadlineShifts ?? {}).map(([k, v]) => ({ path: `deadlineShifts.${k}`, label: `Extend “${title(k)}” deadline by (days)`, min: 0, max: MAX_SHIFT, value: v })),
+  ];
+  return { ...o, editable };
 }
 
 /** Apply the couple's modified numbers to an option. Only the option's own editable numbers may change. */
