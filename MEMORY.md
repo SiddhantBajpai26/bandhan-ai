@@ -30,6 +30,7 @@ Paste or point to this at the start of every new chat. Update at the end of ever
 - Approved fixes: guest summary from real rows; drop +18 readiness bonus; checkout "Go to my wedding" handles no-wedding case.
 - No Lovable republish; Lovable site isn't going to production.
 - Resend only later, for vendor messages.
+- AI provider key: `GEMINI_API_KEY` in source/.env.local (server-only), verified working 2026-11-07 (Gemini 2.5 Flash/Pro visible). Phase 4 provider not yet decided in a prompt.
 
 ## Open / pending
 - Still in the demo store: task completions, event edits, planner proposals/approval decisions, message sent state (Phase 4+). Dashboard briefing/recommended-actions copy is still static demo text (AI, Phase 4).
