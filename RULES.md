@@ -8,6 +8,7 @@ We no longer use Lovable; we own `drizzle/` migrations and the Supabase project.
 - Phase running long or hitting an unexpected architecture problem → stop and report, don't stack fixes.
 - Never claim to have seen something in a browser unless it was actually loaded and viewed.
 - Update `MEMORY.md` at the end of every phase.
+- Git: commit work in progress during a phase; when Siddhant accepts a phase, commit and tag it `phase-N`. Never commit `.env.local` or the original handoff zips.
 
 ## Don't touch
 - **UI/design is frozen:** layout, fonts, colours, images, videos, marketing copy. See `DESIGN.md`.

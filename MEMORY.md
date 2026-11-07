@@ -5,6 +5,7 @@ Paste or point to this at the start of every new chat. Update at the end of ever
 ## Now
 - **Current phase:** 2 ✅ accepted by Siddhant 2026-11-07 (browser-tested). Next: Phase 3 — waiting for its prompt; NOT started.
 - **Migrate DB:** `cd source && npm run db:migrate`. **Seed (rebuilds the demo wedding):** `npm run seed:demo -- siddhant26bajpai@gmail.com siddhantbajpai2604@gmail.com` (runs with Bun). **Regenerate types** after migrations (Supabase connector `generate_typescript_types`, project `mjqznigdentxsxcyndly`).
+- **Git:** local repo at project root, branch `main`; tag `phase-2` = phases 0–2 (no git before that). Not pushed anywhere yet.
 - **Run locally:** `cd source && npm run dev -- --port 8080` → http://localhost:8080
 - **Tests:** 90/90 (`npx vitest run`; the live auth tests need `.env.local`, and their HTTP part needs the dev server up). tsc clean, build OK, lint = Prettier-only.
 
