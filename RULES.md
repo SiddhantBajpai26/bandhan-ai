@@ -12,7 +12,7 @@ We no longer use Lovable; we own `drizzle/` migrations and the Supabase project.
 
 ## Don't touch
 - **UI/design is frozen:** layout, fonts, colours, images, videos, marketing copy. See `DESIGN.md`.
-- Approved exceptions only: swap hardcoded demo names/amounts/dates for real data in place; show success text only after the action really happened; minimal create/edit UI for guests, vendors, budget, team invite and plan-review edit using existing components; auto-layout for the graph in the same style; remove password field, "Forgot password?", Google button, demo OTP hint, demo shortcuts / Reset demo / Prototype box, My Tasks "Viewing as" selector.
+- Approved exceptions only: swap hardcoded demo names/amounts/dates for real data in place; show success text only after the action really happened; minimal create/edit UI for guests, vendors, budget, team invite and plan-review edit using existing components; auto-layout for the graph in the same style; remove password field, "Forgot password?", demo OTP hint, demo shortcuts / Reset demo / Prototype box, My Tasks "Viewing as" selector.
 - `src/routeTree.gen.ts` and any file marked auto-generated.
 - Sign-in screen quote. Don't reintroduce survey respondent names anywhere.
 - Never write "capstone" in visible UI or page metadata.
