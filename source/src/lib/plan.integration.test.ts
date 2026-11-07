@@ -6,7 +6,7 @@ import { liveEnabled, liveHarness, type Session } from "@/test/live";
 import type { AuthContext } from "./access";
 import { loadAuthContext } from "./auth.server";
 import {
-  activatePlan, createWeddingFromOnboarding, decidePlanItems, editPlanItem, loadPlan, loadReview, previewSchedule, type OnboardingInput,
+  activatePlan, createWeddingFromOnboarding, decidePlanItems, editPlanItem, loadPlan, loadReview, previewTaskChange, type OnboardingInput,
 } from "./plan.server";
 import { buildPlanFromTemplate, OWNER_SLOTS, TEMPLATE_VERSION } from "@/data/plan-template";
 import type { Json } from "@/integrations/supabase/types";
@@ -159,15 +159,16 @@ describe.skipIf(!liveEnabled)("wedding plan (live Supabase)", () => {
       weddingIds.push(golden);
       await h.admin.rpc("activate_plan", { p_generation: generationId, p_actor: outsider.userId });
 
-      const res = await previewSchedule(outsider.client, golden, { change: { taskId: "printing", delayDays: 7 } });
+      const res = await previewTaskChange(outsider.client, golden, { taskKey: "printing", newDate: "2026-12-17" });
       if (!res.ok) throw new Error(res.error);
-      const t = (id: string) => res.schedule.find((x) => x.id === id);
+      const t = (id: string) => res.change.impact.find((x) => x.id === id);
       expect([t("dispatch"), t("rsvp"), t("catering-count"), t("caterer-payment")].map((x) => [x?.slackDays, x?.status]))
         .toEqual([[-5, "Conflict"], [-4, "Conflict"], [-2, "Conflict"], [1, "At Risk"]]);
     });
     it("answers a malformed what-if with a clear error instead of crashing", async () => {
-      expect(await previewSchedule(couple.client, weddingId, { change: { taskId: "printing", delayDays: 1.5 } })).toMatchObject({ ok: false, error: expect.stringMatching(/whole number/) });
-      expect(await previewSchedule(couple.client, weddingId, { change: { taskId: "nope", delayDays: 3 } })).toMatchObject({ ok: false, error: expect.stringMatching(/no such task/) });
+      expect(await previewTaskChange(couple.client, weddingId, { taskKey: "printing", newDate: "2031-01-01" })).toMatchObject({ ok: false, error: expect.stringMatching(/whole number of days/) });
+      expect(await previewTaskChange(couple.client, weddingId, { taskKey: "printing", newDate: "2027-02-30" })).toMatchObject({ ok: false, error: expect.stringMatching(/valid date/) });
+      expect(await previewTaskChange(couple.client, weddingId, { taskKey: "nope", newDate: "2027-03-01" })).toMatchObject({ ok: false, error: expect.stringMatching(/isn't part of your plan/) });
     });
   });
 

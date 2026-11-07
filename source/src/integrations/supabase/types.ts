@@ -15,6 +15,42 @@ export type Database = {
   }
   public: {
     Tables: {
+      audit_events: {
+        Row: {
+          action: string
+          actor_id: string | null
+          created_at: string
+          details: Json
+          entity_key: string
+          entity_type: string
+          id: string
+          schedule_version: number | null
+          wedding_id: string
+        }
+        Insert: {
+          action: string
+          actor_id?: string | null
+          created_at?: string
+          details?: Json
+          entity_key?: string
+          entity_type?: string
+          id?: string
+          schedule_version?: number | null
+          wedding_id: string
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          created_at?: string
+          details?: Json
+          entity_key?: string
+          entity_type?: string
+          id?: string
+          schedule_version?: number | null
+          wedding_id?: string
+        }
+        Relationships: []
+      }
       contact_submissions: {
         Row: {
           created_at: string
@@ -276,6 +312,7 @@ export type Database = {
       }
       tasks: {
         Row: {
+          schedule_flag: string | null
           base_status: string
           category: string
           created_at: string
@@ -298,6 +335,7 @@ export type Database = {
           wedding_id: string
         }
         Insert: {
+          schedule_flag?: string | null
           base_status?: string
           category?: string
           created_at?: string
@@ -320,6 +358,7 @@ export type Database = {
           wedding_id: string
         }
         Update: {
+          schedule_flag?: string | null
           base_status?: string
           category?: string
           created_at?: string
@@ -414,6 +453,7 @@ export type Database = {
       }
       weddings: {
         Row: {
+          schedule_version: number
           budget_inr: number
           city: string
           couple_names: string
@@ -431,6 +471,7 @@ export type Database = {
           wedding_date: string
         }
         Insert: {
+          schedule_version?: number
           budget_inr: number
           city?: string
           couple_names: string
@@ -448,6 +489,7 @@ export type Database = {
           wedding_date: string
         }
         Update: {
+          schedule_version?: number
           budget_inr?: number
           city?: string
           couple_names?: string
@@ -475,6 +517,7 @@ export type Database = {
         Args: { p_actor: string; p_generation: string }
         Returns: Json
       }
+      apply_schedule_change: { Args: { p: Json }; Returns: Json }
       create_wedding_with_plan: { Args: { p: Json }; Returns: Json }
       is_wedding_member: { Args: { target_wedding: string }; Returns: boolean }
       my_membership: {

@@ -9,7 +9,8 @@ import {
   type OwnerSlot, type PlanItem, type ProposedEdge, type ProposedMilestone, type ProposedTask,
 } from "@/data/plan-template";
 import type { BaseStatus, Dependency, Person, Priority, Task, Wedding, WeddingEvent } from "@/data/types";
-import { printingDelay } from "@/data/wedding";
+import { affectedReasons, changeUpdates, delayFor, modifiedAdjustments, recoveryOptionsFor, type ChangeOption } from "@/data/change";
+import { printingDelay, wedding as demoWedding } from "@/data/wedding";
 import type { AuthContext, WeddingRole } from "./access";
 
 type Db = SupabaseClient<Database>;
@@ -30,21 +31,28 @@ export interface PlanData {
   schedule: ScheduledTask[];
   /** active = tasks exist; draft = a plan is waiting for review; none = nothing yet (or not visible to this role). */
   planStatus: "active" | "draft" | "none";
+  /** Bumped by every approved change; an approval must name the version it previewed. */
+  scheduleVersion: number;
+  /** The most recent approved change (hidden from Family, like the rest of the history). */
+  lastChange: { taskKey: string; taskTitle: string; optionTitle: string | null; approvedAt: string } | null;
+  /** The seeded Priya & Rahul demo wedding (its scripted printing-delay story may be shown). */
+  isDemoWedding: boolean;
 }
 
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).map((w) => w[0]).join("").slice(0, 2).toUpperCase() || "?";
 
 /** Load everything the signed-in screens need. `db` must be the caller's own (RLS) client. */
 export async function loadPlan(db: Db, weddingId: string): Promise<PlanData> {
-  const [w, ev, tk, dp, mem, gen] = await Promise.all([
+  const [w, ev, tk, dp, mem, gen, audit] = await Promise.all([
     db.from("weddings").select("*").eq("id", weddingId).single(),
     db.from("events").select("*").eq("wedding_id", weddingId).order("sort"),
     db.from("tasks").select("*").eq("wedding_id", weddingId).order("due_date"),
     db.from("dependencies").select("*").eq("wedding_id", weddingId),
     db.from("wedding_memberships").select("role, display_name, relation, person_key, invited_email").eq("wedding_id", weddingId).order("created_at"),
     db.from("plan_generations").select("status").eq("wedding_id", weddingId).eq("status", "draft").limit(1),
+    db.from("audit_events").select("entity_key, details, created_at").eq("wedding_id", weddingId).eq("action", "schedule_change_approved").order("created_at", { ascending: false }).limit(1),
   ]);
-  const err = w.error ?? ev.error ?? tk.error ?? dp.error ?? mem.error ?? gen.error;
+  const err = w.error ?? ev.error ?? tk.error ?? dp.error ?? mem.error ?? gen.error ?? audit.error;
   if (err || !w.data) throw new Error("Could not load your wedding. Please try again.");
 
   const eventKey = new Map((ev.data ?? []).map((e) => [e.id, e.key]));
@@ -56,6 +64,7 @@ export async function loadPlan(db: Db, weddingId: string): Promise<PlanData> {
     ownerId: t.owner_key, ownerName: t.owner_name, ...(t.vendor_key ? { vendorId: t.vendor_key } : {}),
     start: t.start_date, due: t.due_date, deadline: t.deadline,
     baseStatus: t.base_status as BaseStatus, priority: t.priority as Priority, description: t.description,
+    ...(t.schedule_flag ? { scheduleFlag: t.schedule_flag as "delayed" | "affected" } : {}),
     };
   });
   const taskKey = new Map((tk.data ?? []).map((t) => [t.id, t.key]));
@@ -86,22 +95,129 @@ export async function loadPlan(db: Db, weddingId: string): Promise<PlanData> {
     })),
     schedule: computeSchedule(tasks, dependencies),
     planStatus: tasks.length ? "active" : gen.data?.length ? "draft" : "none",
+    scheduleVersion: row.schedule_version,
+    lastChange: audit.data?.[0]
+      ? {
+          taskKey: audit.data[0].entity_key,
+          taskTitle: String((audit.data[0].details as { taskTitle?: string }).taskTitle ?? audit.data[0].entity_key),
+          optionTitle: ((audit.data[0].details as { optionTitle?: string | null }).optionTitle ?? null),
+          approvedAt: audit.data[0].created_at,
+        }
+      : null,
+    isDemoWedding: row.seed_key === demoWedding.id,
   };
 }
 
-export interface Scenario { change?: { taskId: string; delayDays: number } | undefined; optionId?: string | undefined }
+// ---------- Changing a task's date: preview (read-only) and approve (transactional) ----------
 
-/** Schedule with a what-if change applied. Read-only: nothing is written. */
-export async function previewSchedule(db: Db, weddingId: string, scenario: Scenario): Promise<Result<{ schedule: ScheduledTask[] }>> {
+export const changeSchema = z.object({
+  taskKey: z.string().min(1).max(64),
+  newDate: z.string().refine(isISODate, "Choose a valid date."),
+  optionId: z.string().max(64).nullable().optional(),
+  /** Couple's "Modify" numbers for the chosen option, keyed by EditableField.path. */
+  modification: z.record(z.string().max(80), z.number()).optional(),
+});
+export type ChangeInput = z.infer<typeof changeSchema>;
+
+export interface ChangePreview {
+  scheduleVersion: number;
+  task: { key: string; title: string; ownerName: string; vendorId: string | null; due: string; newDate: string };
+  delayDays: number;
+  /** Impact of the new date alone, then with the chosen option applied. */
+  impact: ScheduledTask[];
+  preview: ScheduledTask[];
+  reasons: Record<string, string>;
+  options: ChangeOption[];
+  optionId: string | null;
+  modified: boolean;
+  /** Only for the seeded demo's exact printing +7 story: its scripted narrative may be shown. */
+  demoStory: boolean;
+}
+
+async function computeChange(db: Db, weddingId: string, raw: unknown): Promise<Result<{ change: ChangePreview; adjustments: object; updates: ReturnType<typeof changeUpdates> }>> {
+  const parsed = changeSchema.safeParse(raw);
+  if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Invalid change.");
+  const input = parsed.data;
   const plan = await loadPlan(db, weddingId);
-  const option = printingDelay.options.find((o) => o.id === scenario.optionId);
-  if (scenario.optionId && !option) return fail("Unknown recovery option.");
+  const task = plan.tasks.find((t) => t.id === input.taskKey);
+  if (!task) return fail("That task isn't part of your plan.");
+  const delayDays = delayFor(task, input.newDate);
   try {
-    return { ok: true, schedule: computeSchedule(plan.tasks, plan.dependencies, scenario.change, option?.adjustments) };
+    const options = recoveryOptionsFor(plan.tasks, plan.dependencies, task.id, delayDays);
+    const option = options.find((o) => o.id === input.optionId) ?? null;
+    if (input.optionId && !option) return fail("That recovery option doesn't apply to this change.");
+    let adjustments = option?.adjustments ?? {};
+    const modified = !!option && Object.keys(input.modification ?? {}).length > 0;
+    if (modified && option) {
+      const m = modifiedAdjustments(option, input.modification);
+      if (!m.ok) return fail(m.error);
+      adjustments = m.adjustments;
+    }
+    const impact = computeSchedule(plan.tasks, plan.dependencies, { taskId: task.id, delayDays });
+    const updates = changeUpdates(plan.tasks, plan.dependencies, task.id, delayDays, adjustments);
+    return {
+      ok: true,
+      adjustments,
+      updates,
+      change: {
+        scheduleVersion: plan.scheduleVersion,
+        task: { key: task.id, title: task.title, ownerName: task.ownerName ?? "", vendorId: task.vendorId ?? null, due: task.due, newDate: input.newDate },
+        delayDays, impact, preview: updates.schedule, reasons: affectedReasons(impact, plan.dependencies, task.id),
+        options, optionId: option?.id ?? null, modified,
+        demoStory: plan.isDemoWedding && task.id === printingDelay.taskId && delayDays === printingDelay.delayDays,
+      },
+    };
   } catch (e) {
     if (e instanceof GraphError) return fail(e.message);
     throw e;
   }
+}
+
+/** What a new date would do. Read-only: nothing is written, nothing changes for anyone. */
+export async function previewTaskChange(db: Db, weddingId: string, raw: unknown): Promise<Result<{ change: ChangePreview }>> {
+  const r = await computeChange(db, weddingId, raw);
+  return r.ok ? { ok: true, change: r.change } : r;
+}
+
+export const approveSchema = changeSchema.extend({ expectedVersion: z.number().int().min(1) });
+
+const APPROVE_ERRORS: Record<string, string> = {
+  STALE_VERSION: "The schedule changed since you previewed this (someone else approved a change). Review the new impact and approve again.",
+  FORBIDDEN: "Only the couple can approve schedule changes.",
+  UNKNOWN_TASK: "The plan changed while you were approving. Review the impact again.",
+};
+
+/** Couple-only. Recomputes on the server, refuses stale previews, applies atomically and audits. */
+export async function approveTaskChange(admin: Db, db: Db, auth: AuthContext | null, raw: unknown): Promise<Result<{ scheduleVersion: number }>> {
+  if (!auth?.membership || !isCouple(auth)) return fail("Only the couple can approve schedule changes.");
+  const parsed = approveSchema.safeParse(raw);
+  if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Invalid approval.");
+  // Stale preview first, so a losing concurrent approval gets the accurate message (the RPC re-checks under a lock).
+  const versionNow = async () => (await db.from("weddings").select("schedule_version").eq("id", auth.membership!.weddingId).single()).data?.schedule_version;
+  if ((await versionNow()) !== parsed.data.expectedVersion) return fail(APPROVE_ERRORS["STALE_VERSION"] as string);
+  const r = await computeChange(db, auth.membership.weddingId, parsed.data);
+  // A concurrent approval can land mid-calculation; if the schedule moved, say so rather than a confusing error.
+  if (!r.ok) return (await versionNow()) !== parsed.data.expectedVersion ? fail(APPROVE_ERRORS["STALE_VERSION"] as string) : r;
+  const { change, updates } = r;
+  if (change.scheduleVersion !== parsed.data.expectedVersion) return fail(APPROVE_ERRORS["STALE_VERSION"] as string);
+  if (change.options.length > 0 && !change.optionId) return fail("Choose one of the recovery options first.");
+  if (updates.updates.length === 0 && updates.removedEdges.length === 0) return fail("This doesn't change anything in your schedule.");
+
+  const option = change.options.find((o) => o.id === change.optionId);
+  const before = new Map(change.impact.map((t) => [t.id, t]));
+  const { data, error } = await admin.rpc("apply_schedule_change", {
+    p: {
+      weddingId: auth.membership.weddingId, actorId: auth.userId, expectedVersion: parsed.data.expectedVersion,
+      taskKey: change.task.key, updates: updates.updates, removedEdges: updates.removedEdges,
+      audit: {
+        taskTitle: change.task.title, from: change.task.due, to: change.task.newDate, delayDays: change.delayDays,
+        optionId: option?.id ?? null, optionTitle: option?.title ?? null, adjustments: r.adjustments, modified: change.modified,
+        tasks: updates.updates.map((u) => ({ key: u.key, dueBefore: before.get(u.key)?.due, dueAfter: u.due, deadlineAfter: u.deadline })),
+      },
+    } as unknown as Json,
+  });
+  if (error) return fail(APPROVE_ERRORS[error.message] ?? "Couldn't approve the change. Please try again.");
+  return { ok: true, scheduleVersion: (data as { scheduleVersion: number }).scheduleVersion };
 }
 
 // ---------- Onboarding → wedding + people + events + draft plan ----------

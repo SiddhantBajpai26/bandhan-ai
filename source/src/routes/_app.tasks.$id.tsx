@@ -4,12 +4,11 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/wedflow/DatePicker";
 import { Avatar, Panel, StatusBadge } from "@/components/wedflow/status";
-import { setDemo, toggleTaskDone, useDemo, useOwner, usePlan, useSchedule } from "@/data/store";
+import { toggleTaskDone, useDemo, useOwner, usePlan, useSchedule } from "@/data/store";
 import { canUpdateTask } from "@/data/planner";
-import { affectedReasons, printingDelay, vendorById } from "@/data/wedding";
+import { vendorById } from "@/data/wedding";
 import { fmtDate, fmtDateLong, slackLabel } from "@/lib/format";
 import { appHead } from "@/lib/meta";
-import { toast } from "sonner";
 
 export const Route = createFileRoute("/_app/tasks/$id")({
   // context.plan comes from the server, RLS-filtered: a Family member's plan holds only their own tasks.
@@ -28,10 +27,10 @@ function TaskDetail() {
   const schedule = useSchedule();
   const demo = useDemo();
   const navigate = useNavigate();
-  const { dependencies, events } = usePlan();
+  const { dependencies, events, isDemoWedding, lastChange } = usePlan();
   const t = schedule.find((x) => x.id === id);
   const owner = useOwner(t?.ownerId ?? "", t?.ownerName);
-  const [newDate, setNewDate] = useState(id === "printing" ? "2026-12-17" : t?.due ?? "");
+  const [newDate, setNewDate] = useState(isDemoWedding && id === "printing" && t?.due === "2026-12-10" ? "2026-12-17" : t?.due ?? "");
   if (!t) return <p className="p-8">Task not found. <Link to="/tasks" className="text-primary underline">Back to tasks</Link></p>;
   const vendor = vendorById(t.vendorId);
   const event = events.find((e) => e.id === t.eventId);
@@ -40,15 +39,8 @@ function TaskDetail() {
   const done = demo.completed.includes(id);
   const canUpdate = canUpdateTask(demo.role, demo.personId, t);
 
-  const changeDate = () => {
-    if (id === "printing" || dependencies.some((d) => d.from === id)) {
-      setDemo({ delaySimulated: true, appliedOptionId: null, dismissed: false, messageSent: false, messageBody: null });
-      if (id !== "printing") toast("Using the seeded demo scenario", { description: "This prototype calculates impact for the printing delay." });
-      navigate({ to: "/replan/$id", params: { id: printingDelay.id } });
-    } else {
-      toast.success("Date updated", { description: "No downstream tasks depend on this one." });
-    }
-  };
+  // Preview only: the impact page computes it on the server and nothing changes until approval.
+  const changeDate = () => navigate({ to: "/replan/$id", params: { id }, search: { date: newDate } });
 
   return (
     <div className="space-y-5">
@@ -62,9 +54,9 @@ function TaskDetail() {
         <StatusBadge status={t.status} className="self-start text-sm" />
       </div>
 
-      {t.affected && affectedReasons[id] && (
-        <Link to="/replan/$id" params={{ id: printingDelay.id }} className="block rounded-xl border border-conflict/40 bg-conflict-soft p-4 text-sm hover:border-conflict">
-          <b>Affected by the printing delay.</b> {affectedReasons[id]} Slack {slackLabel(t.slackDays)}. <span className="font-semibold text-primary">Review impact →</span>
+      {t.affected && lastChange && lastChange.taskKey !== id && (
+        <Link to="/tasks/$id" params={{ id: lastChange.taskKey }} className="block rounded-xl border border-conflict/40 bg-conflict-soft p-4 text-sm hover:border-conflict">
+          <b>Moved by the approved change to {lastChange.taskTitle}.</b> Slack {slackLabel(t.slackDays)}. <span className="font-semibold text-primary">Open that task →</span>
         </Link>
       )}
 
@@ -97,7 +89,7 @@ function TaskDetail() {
             <p className="mt-1 text-sm text-muted-foreground">Bandhan AI will show what this affects before anything changes.</p>
             <DatePicker value={newDate} onChange={setNewDate} className="mt-4" />
             <Button className="mt-3 w-full rounded-full" onClick={changeDate}>Preview impact <ArrowRight className="ml-1 h-4 w-4" /></Button>
-            {id === "printing" && <p className="mt-2 text-xs text-muted-foreground">Demo: 17 Dec = the 7-day delay reported by Kalamkari Press.</p>}
+            {isDemoWedding && id === "printing" && <p className="mt-2 text-xs text-muted-foreground">Demo: 17 Dec = the 7-day delay reported by Kalamkari Press.</p>}
           </Panel> : <Panel><p className="text-sm text-muted-foreground">Date changes need Priya & Rahul’s approval.</p><Button asChild variant="outline" className="mt-3"><Link to="/planner" hash="requests">Raise an approval request</Link></Button></Panel>}
           {canUpdate && <Panel>
             <Button variant={done ? "secondary" : "outline"} className="w-full rounded-full" onClick={() => toggleTaskDone(id)}>

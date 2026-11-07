@@ -1,14 +1,14 @@
 import { ArrowDown } from "lucide-react";
 import type { ScheduledTask } from "@/data/engine";
-import { affectedReasons } from "@/data/wedding";
 import { fmtDate, slackLabel } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { StatusBadge } from "./status";
 
-/** Vertical cascade: trigger task followed by affected downstream tasks. */
-export function ImpactCascade({ schedule, compact }: { schedule: ScheduledTask[]; compact?: boolean }) {
-  const ids = ["printing", "dispatch", "rsvp", "catering-count", "caterer-payment"];
-  const rows = ids.map((id) => schedule.find((t) => t.id === id)!).filter(Boolean);
+/** Vertical cascade: the changed task, then every task it pushes (computed, not hardcoded). */
+export function ImpactCascade({ schedule, triggerId, reasons = {}, compact }: { schedule: ScheduledTask[]; triggerId: string; reasons?: Record<string, string>; compact?: boolean }) {
+  const trigger = schedule.find((t) => t.id === triggerId);
+  const pushed = schedule.filter((t) => t.id !== triggerId && t.shiftDays > 0).sort((a, b) => a.newDue.localeCompare(b.newDue));
+  const rows = trigger ? [trigger, ...pushed] : pushed;
   return (
     <ol className="space-y-1.5">
       {rows.map((t, i) => (
@@ -23,12 +23,12 @@ export function ImpactCascade({ schedule, compact }: { schedule: ScheduledTask[]
           >
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold text-foreground">{t.title}</p>
-              {!compact && t.id !== "printing" && (
-                <p className="mt-0.5 text-xs text-muted-foreground">{affectedReasons[t.id]}</p>
+              {!compact && t.id !== triggerId && reasons[t.id] && (
+                <p className="mt-0.5 text-xs text-muted-foreground">{reasons[t.id]}</p>
               )}
-              {t.id === "printing" ? (
+              {t.id === triggerId ? (
                 <p className="text-xs text-muted-foreground">
-                  {fmtDate(t.due)} → {fmtDate(t.newDue)} · +{t.shiftDays} days
+                  {fmtDate(t.due)} → {fmtDate(t.newDue)} · {t.shiftDays >= 0 ? "+" : ""}{t.shiftDays} days
                 </p>
               ) : (
                 compact && <p className="text-xs text-muted-foreground">Slack {slackLabel(t.slackDays)}</p>
@@ -36,8 +36,8 @@ export function ImpactCascade({ schedule, compact }: { schedule: ScheduledTask[]
             </div>
             <div className="flex shrink-0 flex-col items-end gap-1">
               <StatusBadge status={t.status} />
-              {!compact && t.id !== "printing" && (
-                <span className={cn("text-xs font-bold", t.slackDays < 0 ? "text-conflict" : "text-atrisk")}>
+              {!compact && t.id !== triggerId && (
+                <span className={cn("text-xs font-bold", t.slackDays < 0 ? "text-conflict" : t.slackDays <= 2 ? "text-atrisk" : "text-muted-foreground")}>
                   {slackLabel(t.slackDays)} slack
                 </span>
               )}
@@ -46,6 +46,7 @@ export function ImpactCascade({ schedule, compact }: { schedule: ScheduledTask[]
           {i < rows.length - 1 && <ArrowDown className="mx-auto my-0.5 h-3.5 w-3.5 text-muted-foreground" />}
         </li>
       ))}
+      {pushed.length === 0 && <li className="rounded-xl border border-dashed p-3 text-sm text-muted-foreground">No other task depends on this date.</li>}
     </ol>
   );
 }

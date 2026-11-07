@@ -5,7 +5,7 @@ import { Progress } from "@/components/ui/progress";
 import { AiLabel, Panel, StatusBadge } from "@/components/wedflow/status";
 import { useDemo, useEvents, usePlan, useSchedule } from "@/data/store";
 import { budget, guestSummary, printingDelay, vendors } from "@/data/wedding";
-import { format, parseISO } from "date-fns";
+import { addDays, format, parseISO } from "date-fns";
 import { daysFromToday, fmtDate, inrShort } from "@/lib/format";
 import { appHead } from "@/lib/meta";
 
@@ -18,14 +18,16 @@ function Dashboard() {
   const events = useEvents();
   const demo = useDemo();
   const schedule = useSchedule();
-  const { wedding } = usePlan();
+  const { wedding, lastChange, isDemoWedding, tasks } = usePlan();
   const days = daysFromToday(wedding.weddingDate);
   const open = schedule.filter((t) => t.status !== "Done");
   const done = schedule.length - open.length;
   const conflicts = schedule.filter((t) => t.status === "Conflict");
   const atRisk = schedule.filter((t) => t.status === "At Risk");
-  const activeAlert = demo.delaySimulated && !demo.appliedOptionId && !demo.dismissed;
-  const resolved = !!demo.appliedOptionId;
+  // Real state: conflicts in the saved schedule, and the last change the couple approved.
+  const activeAlert = conflicts.length > 0;
+  const resolved = !!lastChange;
+  const printingTask = tasks.find((t) => t.id === printingDelay.taskId);
   const readiness = Math.round(((done + (resolved ? 0.5 : 0)) / schedule.length) * 100 + 18);
   const committed = budget.reduce((a, b) => a + b.committed, 0);
   const paid = budget.reduce((a, b) => a + b.paid, 0);
@@ -85,13 +87,13 @@ function Dashboard() {
       </div>
 
       {activeAlert ? (
-        <Link to="/replan/$id" params={{ id: printingDelay.id }} className="block rounded-2xl border-2 border-conflict/40 bg-conflict-soft p-5 shadow-soft transition hover:border-conflict">
+        <Link to="/timeline" className="block rounded-2xl border-2 border-conflict/40 bg-conflict-soft p-5 shadow-soft transition hover:border-conflict">
           <div className="flex flex-col gap-4 md:flex-row md:items-center">
             <OctagonAlert className="h-8 w-8 shrink-0 text-conflict" />
             <div className="flex-1">
               <p className="text-xs font-bold uppercase tracking-wider text-conflict">Dependency alert</p>
-              <p className="font-serif text-2xl font-semibold">{printingDelay.headline}</p>
-              <p className="mt-1 text-sm text-foreground/80">{conflicts.length} tasks in Conflict · {atRisk.length} At risk · Caterer headcount deadline threatened</p>
+              <p className="font-serif text-2xl font-semibold">{conflicts.length} task{conflicts.length === 1 ? "" : "s"} will miss {conflicts.length === 1 ? "its" : "their"} deadline</p>
+              <p className="mt-1 text-sm text-foreground/80">{conflicts.length} tasks in Conflict · {atRisk.length} At risk{lastChange ? ` · after the change to ${lastChange.taskTitle}` : ""}</p>
             </div>
             <span className="inline-flex items-center gap-1 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Review impact <ArrowRight className="h-4 w-4" /></span>
           </div>
@@ -100,19 +102,20 @@ function Dashboard() {
         <div className="flex flex-col gap-3 rounded-2xl border border-ontrack/40 bg-ontrack-soft p-5 md:flex-row md:items-center">
           <CheckCircle2 className="h-7 w-7 shrink-0 text-ontrack" />
           <div className="flex-1">
-            <p className="font-serif text-xl font-semibold">Timeline updated: {printingDelay.options.find((o) => o.id === demo.appliedOptionId)?.title}</p>
-            <p className="text-sm text-foreground/80">{conflicts.length === 0 ? "No conflicts remain." : `${conflicts.length} conflicts remain.`} {demo.messageSent ? "Vendor follow-up sent to Kalamkari Press." : "Vendor follow-up is drafted and waiting for your approval."}</p>
+            <p className="font-serif text-xl font-semibold">Timeline updated: {lastChange?.optionTitle ?? `new date for ${lastChange?.taskTitle}`}</p>
+            <p className="text-sm text-foreground/80">No conflicts remain.{isDemoWedding && lastChange?.taskKey === printingDelay.taskId && (demo.messageSent ? " Vendor follow-up sent to Kalamkari Press." : " Vendor follow-up is drafted and waiting for your approval.")}</p>
           </div>
-          {!demo.messageSent && <Button asChild className="rounded-full"><Link to="/message/$id" params={{ id: printingDelay.messageId }}>Review message</Link></Button>}
+          {isDemoWedding && lastChange?.taskKey === printingDelay.taskId && !demo.messageSent && <Button asChild className="rounded-full"><Link to="/message/$id" params={{ id: printingDelay.messageId }}>Review message</Link></Button>}
         </div>
       ) : (
         <Panel className="flex flex-col gap-4 border-dashed md:flex-row md:items-center">
           <Zap className="h-7 w-7 shrink-0 text-gold" />
           <div className="flex-1">
             <p className="font-serif text-xl font-semibold">All dependencies healthy</p>
-            <p className="text-sm text-muted-foreground">Try the demo: see what happens if Kalamkari Press delays printing by 7 days.</p>
+            <p className="text-sm text-muted-foreground">{printingTask ? "Try it: preview what happens if invitation printing slips by 7 days. Nothing changes until you approve." : "Open any task and pick a new date to preview its impact."}</p>
           </div>
-          <Button asChild variant="outline" className="rounded-full"><Link to="/graph">Open dependency graph</Link></Button>
+          {printingTask ? <Button asChild variant="outline" className="rounded-full"><Link to="/replan/$id" params={{ id: printingTask.id }} search={{ date: format(addDays(parseISO(printingTask.due), printingDelay.delayDays), "yyyy-MM-dd") }}>Preview a printing delay</Link></Button>
+            : <Button asChild variant="outline" className="rounded-full"><Link to="/graph">Open dependency graph</Link></Button>}
         </Panel>
       )}
 

@@ -1,9 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { format, parseISO } from "date-fns";
+import { addDays, format, parseISO } from "date-fns";
 import { Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageHeader, StatusBadge } from "@/components/wedflow/status";
-import { setDemo, useDemo, useEvents, usePlan, useSchedule } from "@/data/store";
+import { useDemo, useEvents, usePlan, useSchedule } from "@/data/store";
 import { DEMO_TODAY, printingDelay } from "@/data/wedding";
 import { fmtDate } from "@/lib/format";
 import { appHead } from "@/lib/meta";
@@ -16,7 +16,8 @@ export const Route = createFileRoute("/_app/timeline")({
 
 function Timeline() {
   const events = useEvents();
-  const { people } = usePlan();
+  const { people, tasks } = usePlan();
+  const printingTask = tasks.find((t) => t.id === printingDelay.taskId);
   const schedule = useSchedule();
   const demo = useDemo();
   const months = new Map<string, typeof schedule>();
@@ -24,17 +25,14 @@ function Timeline() {
     const k = format(parseISO(t.newDue), "MMMM yyyy");
     months.set(k, [...(months.get(k) ?? []), t]);
   });
-  const active = demo.delaySimulated && !demo.dismissed;
 
   return (
     <div>
       <PageHeader
         title="Timeline"
         subtitle="Sep 2026 → Feb 2027 · tasks leading up to five events"
-        actions={active && !demo.appliedOptionId ? (
-          <Button asChild className="rounded-full"><Link to="/replan/$id" params={{ id: printingDelay.id }}>Review change impact</Link></Button>
-        ) : !active ? (
-          <Button variant="outline" className="rounded-full" onClick={() => setDemo({ delaySimulated: true, appliedOptionId: null, dismissed: false, messageSent: false, messageBody: null })}><Zap className="mr-1 h-4 w-4" />Simulate printing delay</Button>
+        actions={printingTask && demo.role !== "Planner" ? (
+          <Button asChild variant="outline" className="rounded-full"><Link to="/replan/$id" params={{ id: printingTask.id }} search={{ date: format(addDays(parseISO(printingTask.due), printingDelay.delayDays), "yyyy-MM-dd") }}><Zap className="mr-1 h-4 w-4" />Simulate printing delay</Link></Button>
         ) : null}
       />
 

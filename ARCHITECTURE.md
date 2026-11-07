@@ -24,6 +24,7 @@ src/lib/access.ts     Role → allowed screens + home; decideAccess(). Pure, sha
 src/lib/auth.*.ts     auth.server.ts loadAuthContext(); auth.functions.ts getSessionContext / guardAppRoute server fns.
 src/lib/plan.server.ts  loadPlan (RLS read + engine), previewSchedule, onboarding → wedding, review decide/edit, activate.
 src/lib/plan.functions.ts  Server fns wrapping the above. src/data/plan-template.ts  seed template shifted to a wedding date.
+src/data/change.ts    Recovery options, Modify validation, approval writes (pure). Preview/approve server fns in plan.server.ts.
 scripts/seed-demo.ts  Rebuilds the Priya & Rahul wedding (via template + activate_plan) + Priya/Meera accounts.
 src/start.ts          CSRF + error middleware — preserve.
 drizzle/              schema.ts + migrations/.

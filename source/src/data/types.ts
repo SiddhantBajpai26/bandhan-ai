@@ -54,6 +54,8 @@ export interface Task {
   ownerId: string;
   /** Display name of the owner, stored with the task (people may not have accounts). */
   ownerName?: string;
+  /** Set when an approved change moved this task: it keeps the status the preview showed. */
+  scheduleFlag?: "delayed" | "affected";
   vendorId?: string;
   start: ISODate;
   due: ISODate;

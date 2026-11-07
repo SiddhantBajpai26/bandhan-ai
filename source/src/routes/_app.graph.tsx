@@ -2,8 +2,9 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ArrowRight, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AiLabel, PageHeader, Panel, StatusBadge, statusFill } from "@/components/wedflow/status";
-import { setDemo, useDemo, usePlan, useSchedule } from "@/data/store";
+import { useDemo, usePlan, useSchedule } from "@/data/store";
 import { printingDelay } from "@/data/wedding";
+import { addDays, format, parseISO } from "date-fns";
 import { fmtDate, slackLabel } from "@/lib/format";
 import { appHead } from "@/lib/meta";
 import { cn } from "@/lib/utils";
@@ -31,16 +32,12 @@ const pos: Record<string, [number, number] | undefined> = {
 
 function GraphPage() {
   const schedule = useSchedule();
-  const { dependencies } = usePlan();
+  const { dependencies, tasks } = usePlan();
+  const printingTask = tasks.find((t) => t.id === printingDelay.taskId);
   const demo = useDemo();
   const navigate = useNavigate();
   const nodes = schedule.filter((t) => pos[t.id]);
   const byId = Object.fromEntries(schedule.map((t) => [t.id, t]));
-  const active = demo.delaySimulated && !demo.dismissed;
-
-  const simulate = () => {
-    setDemo({ delaySimulated: true, appliedOptionId: null, dismissed: false, messageSent: false, messageBody: null });
-  };
 
   const edgePath = (a: [number, number], b: [number, number]) => {
     const [ax, ay] = a, [bx, by] = b;
@@ -60,20 +57,14 @@ function GraphPage() {
         title="Dependency graph"
         subtitle={demo.role === "Planner" ? "Same graph the couple sees. View impact; changes need Priya & Rahul’s approval." : "Confirmed dependencies across your plan. Click any task to open it."}
         actions={
-          active || demo.role === "Planner" ? (
-            <Button asChild className="rounded-full"><Link to="/replan/$id" params={{ id: printingDelay.id }}>View change impact <ArrowRight className="ml-1 h-4 w-4" /></Link></Button>
-          ) : (
-            <Button onClick={simulate} className="rounded-full"><Zap className="mr-1 h-4 w-4" />Simulate: Printing delayed 7 days</Button>
-          )
+          demo.role === "Planner" ? (
+            <Button asChild className="rounded-full"><Link to="/planner" hash="requests">Request a change <ArrowRight className="ml-1 h-4 w-4" /></Link></Button>
+          ) : printingTask ? (
+            <Button asChild className="rounded-full"><Link to="/replan/$id" params={{ id: printingTask.id }} search={{ date: format(addDays(parseISO(printingTask.due), printingDelay.delayDays), "yyyy-MM-dd") }}><Zap className="mr-1 h-4 w-4" />Simulate: Printing delayed 7 days</Link></Button>
+          ) : undefined
         }
       />
 
-      {active && !demo.appliedOptionId && (
-        <div className="mb-4 flex flex-col gap-3 rounded-2xl border border-conflict/40 bg-conflict-soft p-4 sm:flex-row sm:items-center">
-          <p className="flex-1 text-sm"><b>{printingDelay.headline}.</b> The affected chain is highlighted below. Bandhan AI calculated the slack with fixed rules; the AI explains it next.</p>
-          <Button size="sm" className="rounded-full" onClick={() => navigate({ to: "/replan/$id", params: { id: printingDelay.id } })}>See what's affected</Button>
-        </div>
-      )}
 
       <Panel className="overflow-x-auto p-3 md:p-5">
         <svg viewBox="0 0 1150 430" className="min-w-[900px]" role="img" aria-label="Task dependency graph">
@@ -89,7 +80,7 @@ function GraphPage() {
             const from = pos[d.from];
             const to = pos[d.to];
             if (!from || !to) return null;
-            const hot = !!byId[d.to]?.affected && (d.from === "printing" || !!byId[d.from]?.affected);
+            const hot = !!byId[d.to]?.affected && !!byId[d.from]?.affected;
             return (
               <path key={d.id} d={edgePath(from, to)} fill="none" strokeWidth={hot ? 2.5 : 1.5} strokeDasharray={hot ? "6 4" : undefined}
                 className={hot ? "stroke-conflict" : "stroke-muted-foreground/50"} markerEnd={hot ? "url(#arrow-hot)" : "url(#arrow)"}>

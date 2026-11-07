@@ -160,10 +160,11 @@ export function computeSchedule(
     const newDue = shift(t.due, s);
     const newDeadline = shift(t.deadline, adjustments.deadlineShifts?.[t.id] ?? 0);
     const slackDays = daysBetween(newDue, newDeadline);
-    const affected = s > 0;
+    // An approved change's marker keeps the preview's status after the new dates are saved.
+    const affected = s > 0 || !!t.scheduleFlag;
     let status: DisplayStatus;
     if (t.baseStatus === "done") status = "Done";
-    else if (change && t.id === change.taskId && s > 0) status = "Delayed";
+    else if ((change && t.id === change.taskId && s > 0) || t.scheduleFlag === "delayed") status = "Delayed";
     else if (t.baseStatus === "blocked") status = "Blocked";
     else if (affected) status = severityFromSlack(slackDays) ?? "On Track";
     else status = slackDays < 0 ? "Conflict" : "On Track";

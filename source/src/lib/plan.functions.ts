@@ -1,11 +1,4 @@
 import { createServerFn } from "@tanstack/react-start";
-import { z } from "zod";
-
-// Kept here (not in plan.server.ts) so the browser bundle never imports server-only code.
-const scenarioSchema = z.object({
-  change: z.object({ taskId: z.string().max(64), delayDays: z.number() }).optional(),
-  optionId: z.string().max(64).optional(),
-});
 
 async function ctx() {
   const { getSupabaseServerClient } = await import("@/integrations/supabase/server.server");
@@ -49,11 +42,19 @@ export const activatePlan = createServerFn({ method: "POST" }).handler(async () 
   return plan.activatePlan(admin, auth);
 });
 
-/** What-if schedule, computed on the server. Read-only. */
-export const getSchedule = createServerFn({ method: "GET" })
-  .validator((data: unknown) => scenarioSchema.parse(data))
+/** Preview a new date for any task: real impact from the database. Read-only. */
+export const previewTaskChange = createServerFn({ method: "POST" })
+  .validator((data: unknown) => data)
   .handler(async ({ data }) => {
     const { db, auth, plan } = await ctx();
     if (!auth?.membership) return { ok: false as const, error: "Please sign in again." };
-    return plan.previewSchedule(db, auth.membership.weddingId, data);
+    return plan.previewTaskChange(db, auth.membership.weddingId, data);
+  });
+
+/** Couple approves a previewed change: version-checked, atomic, audited. */
+export const approveTaskChange = createServerFn({ method: "POST" })
+  .validator((data: unknown) => data)
+  .handler(async ({ data }) => {
+    const { db, admin, auth, plan } = await ctx();
+    return plan.approveTaskChange(admin, db, auth, data);
   });

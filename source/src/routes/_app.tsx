@@ -90,7 +90,6 @@ function AppLayout() {
   const [open, setOpen] = useState(false);
   const { auth, plan } = Route.useRouteContext();
   const { wedding } = plan;
-  const { delaySimulated, appliedOptionId, dismissed } = useDemo();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const role = auth.membership.role;
@@ -108,7 +107,7 @@ function AppLayout() {
     navigate({ to: "/" });
   };
   const days = daysFromToday(wedding.weddingDate);
-  const alerts = delaySimulated && !appliedOptionId && !dismissed ? 1 : 0;
+  const alerts = plan.schedule.filter((t) => t.status === "Conflict").length;
 
   return (
     <div className="flex min-h-screen bg-background">
@@ -148,7 +147,7 @@ function AppLayout() {
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-80">
                 <DropdownMenuLabel>Notifications</DropdownMenuLabel>
-                {alerts > 0 && <DropdownMenuItem onClick={() => navigate({ to: "/replan/$id", params: { id: "printing-delay" } })}><span className="text-conflict">●</span> Printing delay causes 3 conflicts</DropdownMenuItem>}
+                {alerts > 0 && <DropdownMenuItem onClick={() => navigate({ to: "/timeline" })}><span className="text-conflict">●</span> {alerts} task{alerts === 1 ? " is" : "s are"} in conflict</DropdownMenuItem>}
                 <DropdownMenuItem onClick={() => navigate({ to: "/approvals" })}>Meera proposed 3 changes for approval</DropdownMenuItem>
                 <DropdownMenuItem onClick={() => navigate({ to: "/tasks/$id", params: { id: "decor-contract" } })}>Décor contract is awaiting signature</DropdownMenuItem>
               </DropdownMenuContent>

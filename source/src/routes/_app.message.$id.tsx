@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { AiLabel, Panel } from "@/components/wedflow/status";
-import { setDemo, useDemo } from "@/data/store";
+import { setDemo, useDemo, usePlan } from "@/data/store";
 import { messages, printingDelay } from "@/data/wedding";
 import { appHead } from "@/lib/meta";
 import { toast } from "sonner";
@@ -25,7 +25,8 @@ function MessagePage() {
   const navigate = useNavigate();
   const [editing, setEditing] = useState(false);
   const [body, setBody] = useState(demo.messageBody ?? msg.body);
-  const option = printingDelay.options.find((o) => o.id === demo.appliedOptionId);
+  const { lastChange } = usePlan();
+  const option = lastChange?.taskKey === printingDelay.taskId && lastChange.optionTitle ? { title: lastChange.optionTitle } : undefined;
 
   const send = () => {
     setDemo({ messageSent: true, messageBody: body });

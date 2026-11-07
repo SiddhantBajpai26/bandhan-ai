@@ -1,11 +1,9 @@
 // Client-side demo state (stands in for a backend). Persisted to localStorage.
 import { useMemo, useSyncExternalStore } from "react";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useRouteContext } from "@tanstack/react-router";
 import { computeSchedule } from "./engine";
 import { DEMO_TODAY, dependencies, plannerProposals, printingDelay, tasks } from "./wedding";
 import { resolveEvents, validateEventDetails, type EventDetails } from "./events";
-import { getSchedule } from "@/lib/plan.functions";
 import { canApprove, canUpdateTask, createProposal, demoAccounts, validateProposal, type DemoAccount, type ProposalDraft } from "./planner";
 import type { PlannerProposal } from "./types";
 
@@ -18,9 +16,6 @@ export interface DemoState {
   accounts: DemoAccount[];
   sentProposals: PlannerProposal[];
   role: "Couple" | "Family" | "Planner";
-  delaySimulated: boolean;
-  appliedOptionId: string | null;
-  dismissed: boolean;
   messageSent: boolean;
   messageBody: string | null;
   planDecisions: Record<string, "accepted" | "rejected">;
@@ -37,9 +32,6 @@ const initial: DemoState = {
   accounts: demoAccounts,
   sentProposals: [],
   role: "Couple",
-  delaySimulated: false,
-  appliedOptionId: null,
-  dismissed: false,
   messageSent: false,
   messageBody: null,
   planDecisions: {},
@@ -156,28 +148,14 @@ export function saveEventDetails(id: string, details: EventDetails) {
   return undefined;
 }
 
-/**
- * The wedding's schedule, computed by the engine on the server. The baseline arrives with the page;
- * the demo's what-if scenario (printing delay / recovery option) is asked of the server too.
- */
+/** The wedding's current schedule, computed by the engine on the server with the page data. */
 export function useSchedule() {
-  const s = useDemo();
+  const { completed } = useDemo();
   const plan = usePlan();
-  const change = s.delaySimulated && !s.dismissed && plan.tasks.some((t) => t.id === printingDelay.taskId)
-    ? { taskId: printingDelay.taskId, delayDays: printingDelay.delayDays }
-    : undefined;
-  const optionId = s.appliedOptionId ?? undefined;
-  const scenario = !!change || !!optionId;
-  const { data } = useQuery({
-    queryKey: ["schedule", plan.wedding.id, change?.taskId ?? null, change?.delayDays ?? null, optionId ?? null],
-    queryFn: () => getSchedule({ data: { change, optionId } }),
-    enabled: scenario,
-    placeholderData: keepPreviousData,
-  });
-  const base = scenario && data?.ok ? data.schedule : plan.schedule;
+  // ponytail: task completion still lives in the demo store until collaboration (Phase 4) persists it.
   return useMemo(
-    () => base.map((t) => (s.completed.includes(t.id) ? { ...t, status: "Done" as const } : t)),
-    [base, s.completed],
+    () => plan.schedule.map((t) => (completed.includes(t.id) ? { ...t, status: "Done" as const } : t)),
+    [plan.schedule, completed],
   );
 }
 
