@@ -7,7 +7,7 @@ One phase per prompt. Each phase ends with a report and a `MEMORY.md` update. Ph
 | 0 | A | Study + baseline | ✅ Done 2026-11-07 |
 | 1 | B | Identity & data foundation (auth first) | ✅ Done 2026-11-07 (email-OTP inbox test parked) |
 | 2 | C | Engine & plan | ✅ Done 2026-11-07 (browser-checked by Siddhant) |
-| 3 | D | Change & approval | 🟡 Code done + tested 2026-11-07; awaiting Siddhant's browser check |
+| 3 | D | Change & approval | ✅ Done 2026-11-07 (browser-checked by Siddhant) |
 | 4 | E | Collaboration + messages | — |
 | 5 | F | Supporting screens + test checkout | — |
 | 6 | G | QA + deployment | — |
