@@ -1,0 +1,18 @@
+# Secrets live only in source/.env.local (also ignored by source/.gitignore)
+.env*
+!.env.example
+*.local
+
+# Dependencies / build output
+node_modules/
+.output/
+dist/
+
+# Original handoff package: duplicates what's committed, and the zips still contain survey respondents' names
+Bandhan AI — Final Claude Code handoff/
+*.zip
+
+# Same four videos as source/public/videos
+media/
+
+.DS_Store

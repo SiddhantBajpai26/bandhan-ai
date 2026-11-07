@@ -1,0 +1,1122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>wedd.ai — Product Requirements Document</title>
+<style>
+  :root {
+    --primary: #e74c3c;
+    --primary-light: #fdf0ef;
+    --text: #1a1a2e;
+    --muted: #6b7280;
+    --border: #e5e7eb;
+    --bg: #f9fafb;
+    --white: #ffffff;
+    --code-bg: #f3f4f6;
+    --sidebar-w: 260px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    font-size: 15px;
+    line-height: 1.7;
+    color: var(--text);
+    background: var(--bg);
+  }
+
+  /* ── TOP HEADER ── */
+  .site-header {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: var(--primary);
+    color: #fff;
+    padding: 14px 32px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    box-shadow: 0 2px 8px rgba(0,0,0,.18);
+  }
+  .site-header .logo {
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+  }
+  .site-header .logo span { opacity: .75; font-weight: 400; font-size: 14px; margin-left: 8px; }
+  .site-header .meta {
+    margin-left: auto;
+    font-size: 13px;
+    opacity: .85;
+    text-align: right;
+  }
+
+  /* ── LAYOUT ── */
+  .layout {
+    display: flex;
+    min-height: calc(100vh - 52px);
+  }
+
+  /* ── SIDEBAR TOC ── */
+  .toc {
+    width: var(--sidebar-w);
+    flex-shrink: 0;
+    background: var(--white);
+    border-right: 1px solid var(--border);
+    padding: 24px 0;
+    position: sticky;
+    top: 52px;
+    height: calc(100vh - 52px);
+    overflow-y: auto;
+  }
+  .toc-title {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    padding: 0 20px 10px;
+  }
+  .toc a {
+    display: block;
+    padding: 6px 20px;
+    color: var(--muted);
+    text-decoration: none;
+    font-size: 13.5px;
+    border-left: 3px solid transparent;
+    transition: all .15s;
+  }
+  .toc a:hover, .toc a.active {
+    color: var(--primary);
+    background: var(--primary-light);
+    border-left-color: var(--primary);
+  }
+  .toc a.sub { padding-left: 34px; font-size: 12.5px; }
+
+  /* ── MAIN CONTENT ── */
+  main {
+    flex: 1;
+    max-width: 900px;
+    padding: 40px 48px 80px;
+    min-width: 0;
+  }
+
+  /* ── HEADINGS ── */
+  h1 {
+    font-size: 30px;
+    font-weight: 800;
+    color: var(--primary);
+    margin-bottom: 8px;
+    line-height: 1.25;
+  }
+  .doc-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 36px;
+    margin-top: 12px;
+  }
+  .doc-meta .badge {
+    background: var(--primary-light);
+    color: var(--primary);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 3px 10px;
+    border-radius: 20px;
+    border: 1px solid #f5c6c2;
+  }
+  h2 {
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--text);
+    margin: 48px 0 16px;
+    padding-bottom: 10px;
+    border-bottom: 2px solid var(--primary);
+    scroll-margin-top: 70px;
+  }
+  h3 {
+    font-size: 17px;
+    font-weight: 700;
+    color: var(--text);
+    margin: 28px 0 10px;
+    scroll-margin-top: 70px;
+  }
+  h4 {
+    font-size: 14.5px;
+    font-weight: 700;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: .05em;
+    margin: 22px 0 8px;
+  }
+  p { margin-bottom: 14px; }
+
+  /* ── LISTS ── */
+  ul, ol {
+    margin: 0 0 14px 22px;
+  }
+  li { margin-bottom: 4px; }
+  li ul, li ol { margin-top: 4px; margin-bottom: 0; }
+
+  /* ── TABLES ── */
+  .table-wrap { overflow-x: auto; margin-bottom: 20px; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13.5px;
+  }
+  th {
+    background: var(--primary);
+    color: #fff;
+    font-weight: 600;
+    text-align: left;
+    padding: 9px 14px;
+    font-size: 13px;
+  }
+  td {
+    padding: 8px 14px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  tr:nth-child(even) td { background: #fafafa; }
+  tr:hover td { background: var(--primary-light); }
+
+  /* ── CODE / PRE ── */
+  code {
+    background: var(--code-bg);
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-family: 'Cascadia Code', 'Fira Code', 'Consolas', monospace;
+    font-size: 13px;
+    color: #c0392b;
+  }
+  pre {
+    background: #1e1e2e;
+    color: #cdd6f4;
+    padding: 18px 20px;
+    border-radius: 10px;
+    overflow-x: auto;
+    margin: 14px 0 20px;
+    font-size: 13px;
+    line-height: 1.6;
+    font-family: 'Cascadia Code', 'Fira Code', 'Consolas', monospace;
+  }
+  pre code { background: none; padding: 0; color: inherit; }
+
+  /* ── SECTION CARDS ── */
+  .section-card {
+    background: var(--white);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 24px 28px;
+    margin-bottom: 24px;
+    box-shadow: 0 1px 4px rgba(0,0,0,.05);
+  }
+
+  /* ── PERSONA CARDS ── */
+  .persona-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 16px;
+    margin: 16px 0 24px;
+  }
+  .persona-card {
+    background: var(--white);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px 20px;
+    border-top: 4px solid var(--primary);
+  }
+  .persona-card h4 { margin-top: 0; color: var(--primary); text-transform: none; letter-spacing: 0; font-size: 15px; }
+  .persona-card ul { margin: 8px 0 0 18px; font-size: 13.5px; color: #374151; }
+
+  /* ── CALLOUT BOXES ── */
+  .callout {
+    border-left: 4px solid var(--primary);
+    background: var(--primary-light);
+    padding: 14px 18px;
+    border-radius: 0 8px 8px 0;
+    margin: 14px 0 20px;
+    font-size: 14px;
+  }
+  .callout strong { color: var(--primary); }
+
+  /* ── STEP INDICATORS ── */
+  .steps { margin: 16px 0 24px; }
+  .step {
+    display: flex;
+    gap: 16px;
+    margin-bottom: 20px;
+  }
+  .step-num {
+    flex-shrink: 0;
+    width: 30px;
+    height: 30px;
+    background: var(--primary);
+    color: #fff;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 14px;
+    margin-top: 2px;
+  }
+  .step-body { flex: 1; }
+  .step-body h4 { margin-top: 0; color: var(--text); text-transform: none; letter-spacing: 0; font-size: 14.5px; }
+
+  /* ── FEATURE LIST ── */
+  .feature-tag {
+    display: inline-block;
+    background: var(--code-bg);
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 4px;
+    margin-right: 4px;
+    margin-bottom: 4px;
+  }
+  .feature-tag.pro {
+    background: #fef9c3;
+    color: #92400e;
+  }
+  .feature-tag.route {
+    background: #dbeafe;
+    color: #1e40af;
+  }
+
+  /* ── PLAN PAYWALL DEMO ── */
+  .paywall-demo {
+    border: 2px dashed #fca5a5;
+    background: #fff5f5;
+    border-radius: 10px;
+    padding: 20px 24px;
+    text-align: center;
+    margin: 12px 0;
+  }
+  .paywall-demo .lock { font-size: 28px; margin-bottom: 8px; }
+  .paywall-demo p { margin: 0; color: #b91c1c; font-size: 14px; }
+
+  /* ── HR ── */
+  hr {
+    border: none;
+    border-top: 1px solid var(--border);
+    margin: 40px 0;
+  }
+
+  /* ── SCROLLBAR ── */
+  .toc::-webkit-scrollbar { width: 4px; }
+  .toc::-webkit-scrollbar-track { background: transparent; }
+  .toc::-webkit-scrollbar-thumb { background: #e5e7eb; border-radius: 4px; }
+
+  /* ── PRINT / MOBILE ── */
+  @media (max-width: 768px) {
+    .toc { display: none; }
+    main { padding: 24px 20px 60px; }
+    h1 { font-size: 24px; }
+    h2 { font-size: 18px; }
+  }
+  @media print {
+    .toc, .site-header { display: none; }
+    main { padding: 20px; }
+    h2 { break-before: page; }
+  }
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="logo">wedd.ai <span>Product Requirements Document</span></div>
+  <div class="meta">v1.0 · October 2026 · Based on live product audit</div>
+</header>
+
+<div class="layout">
+
+  <!-- ── TABLE OF CONTENTS ── -->
+  <nav class="toc">
+    <div class="toc-title">Contents</div>
+    <a href="#overview">1. Product Overview</a>
+    <a href="#personas">2. Target Market &amp; Personas</a>
+    <a href="#pricing">3. Pricing &amp; Plans</a>
+    <a href="#ia">4. Information Architecture</a>
+    <a href="#onboarding">5. Onboarding &amp; Creation Flow</a>
+    <a href="#features">6. Feature Specifications</a>
+    <a href="#features" class="sub">6.1 All Weddings Dashboard</a>
+    <a href="#feat-overview" class="sub">6.2 Wedding Overview</a>
+    <a href="#feat-tasks" class="sub">6.3 Tasks (Kanban)</a>
+    <a href="#feat-assistant" class="sub">6.4 AI Assistant</a>
+    <a href="#feat-guests" class="sub">6.5 Guest List &amp; Groups</a>
+    <a href="#feat-events" class="sub">6.6 Events</a>
+    <a href="#feat-forms" class="sub">6.7 Forms Builder</a>
+    <a href="#feat-broadcasts" class="sub">6.8 Broadcasts (WhatsApp)</a>
+    <a href="#feat-gallery" class="sub">6.9 Gallery</a>
+    <a href="#feat-budget" class="sub">6.10 Budget (PRO)</a>
+    <a href="#feat-portal" class="sub">6.11 Guest Portal (PRO)</a>
+    <a href="#feat-settings" class="sub">6.12 Settings</a>
+    <a href="#ai">7. AI Features</a>
+    <a href="#whatsapp">8. WhatsApp Architecture</a>
+    <a href="#nav">9. Navigation &amp; Layout</a>
+    <a href="#pwa">10. PWA Requirements</a>
+    <a href="#limits">11. Plan Limits &amp; Enforcement</a>
+    <a href="#nfr">12. Non-Functional Requirements</a>
+    <a href="#appendix">Appendix: Key Copy</a>
+  </nav>
+
+  <!-- ── MAIN ── -->
+  <main>
+
+    <h1>Product Requirements Document<br>wedd.ai Clone</h1>
+    <div class="doc-meta">
+      <span class="badge">Version 1.0</span>
+      <span class="badge">October 2026</span>
+      <span class="badge">Live Product Audit — app.wedd.ai</span>
+      <span class="badge">Full-fidelity Blueprint</span>
+    </div>
+
+    <!-- ────────────── 1. OVERVIEW ────────────── -->
+    <h2 id="overview">1. Product Overview</h2>
+    <div class="section-card">
+      <p><strong>wedd.ai</strong> is a multi-tenant SaaS platform for Indian wedding management. It is <strong>WhatsApp-first</strong> (invites, RSVP, broadcasts sent via WhatsApp), <strong>AI-augmented</strong> (description writing, hashtag generation, face recognition in photos, chatbot assistant), and structured around a <strong>per-wedding subscription</strong> model.</p>
+      <p><strong>Core value proposition:</strong> One platform to manage guests, events, RSVP forms, WhatsApp communications, photo galleries, and budget — built specifically for large, multi-event Indian weddings.</p>
+      <div class="callout">
+        <strong>Stack assumptions (inferred):</strong> React SPA (Next.js or Vite), Node.js/Python backend, WhatsApp Business API, AI via LLM API (OpenAI/Anthropic), face recognition API, cloud storage (S3/GCS), PostgreSQL/MongoDB.
+      </div>
+    </div>
+
+    <!-- ────────────── 2. PERSONAS ────────────── -->
+    <h2 id="personas">2. Target Market &amp; User Personas</h2>
+    <div class="persona-grid">
+      <div class="persona-card">
+        <h4>👫 Persona 1 — The Couple / Self-Organiser</h4>
+        <ul>
+          <li>Planning their own wedding</li>
+          <li>Manages guest list, events, RSVP, and communication personally</li>
+          <li>Uses AI assistant to draft descriptions and WhatsApp messages</li>
+          <li>Primary concern: tracking who is coming and keeping guests informed</li>
+        </ul>
+      </div>
+      <div class="persona-card">
+        <h4>🤝 Persona 2 — Friends &amp; Family Helper</h4>
+        <ul>
+          <li>Trusted family member delegated to manage logistics</li>
+          <li>Added as a "Team Member" to the wedding</li>
+          <li>Manages guest additions, task completion, photo uploads</li>
+          <li>Needs clear task board and mobile-friendly access</li>
+        </ul>
+      </div>
+      <div class="persona-card">
+        <h4>💼 Persona 3 — Professional Wedding Planner</h4>
+        <ul>
+          <li>Managing one or more client weddings from a single account</li>
+          <li>Uses "Big Indian Wedding" or PRO plan across multiple events</li>
+          <li>Invites clients as collaborators; each wedding has its own planner team</li>
+          <li>Tracks budget, generates RSVP forms, manages guest portals for clients</li>
+          <li>Can be "invited as planner" from Step 3 of wedding creation wizard</li>
+        </ul>
+      </div>
+      <div class="persona-card">
+        <h4>🎉 Persona 4 — Wedding Guest (Portal consumer)</h4>
+        <ul>
+          <li>Does not have an app account</li>
+          <li>Accesses a dedicated guest portal URL</li>
+          <li>Views event schedule, submits RSVP via form, views shared photos</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- ────────────── 3. PRICING ────────────── -->
+    <h2 id="pricing">3. Pricing &amp; Plans</h2>
+    <div class="callout"><strong>Plans are per wedding</strong> — each wedding requires its own plan purchase.</div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Feature</th><th>Basic (Free Trial)</th><th>PRO</th><th>Big Indian Wedding</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>Price</strong></td><td>Free / 14-day trial</td><td>₹5,999 one-time</td><td>On request</td></tr>
+          <tr><td><strong>Guests</strong></td><td>50</td><td>500</td><td>Custom</td></tr>
+          <tr><td><strong>Events</strong></td><td>4</td><td>Unlimited</td><td>Custom</td></tr>
+          <tr><td><strong>Tasks</strong></td><td>25</td><td>Unlimited</td><td>Custom</td></tr>
+          <tr><td><strong>Team Members</strong></td><td>2</td><td>10</td><td>Custom</td></tr>
+          <tr><td><strong>Storage</strong></td><td>1 GB</td><td>200 GB</td><td>Custom</td></tr>
+          <tr><td><strong>AI Credits</strong></td><td>100</td><td>2,000</td><td>Custom</td></tr>
+          <tr><td><strong>WhatsApp Messages</strong></td><td>100</td><td>2,000</td><td>Custom</td></tr>
+          <tr><td><strong>Budget Module</strong></td><td>❌ Locked</td><td>✅</td><td>✅</td></tr>
+          <tr><td><strong>Guest Portal</strong></td><td>❌ Locked</td><td>✅</td><td>✅</td></tr>
+          <tr><td><strong>Forms</strong></td><td>2</td><td>Unlimited</td><td>Custom</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>Upgrade Flow</h3>
+    <ul>
+      <li>"Upgrade plan" CTA visible in sidebar user profile chip (shows "Basic" label)</li>
+      <li>"Upgrade plan" button shown on paywalled pages (Budget, Guest Portal)</li>
+      <li>"Upgrade" button on Settings &gt; Usage page</li>
+      <li>Plan selection modal shows three tiers; PRO has a "Most Popular" badge</li>
+    </ul>
+
+    <h3>Trial Behaviour</h3>
+    <ul>
+      <li>Every new wedding starts on Basic for free for <strong>14 days</strong></li>
+      <li>After 14 days, features restricted to Basic limits permanently until upgraded</li>
+      <li>Sidebar badge shows "14 days left" countdown</li>
+    </ul>
+
+    <!-- ────────────── 4. IA ────────────── -->
+    <h2 id="ia">4. Information Architecture</h2>
+    <pre>/ (All Weddings)
+└── /weddings/:weddingId/
+    ├── overview          — Wedding Overview dashboard
+    ├── tasks             — Kanban task board
+    ├── assistant         — AI chat assistant
+    ├── guests            — Guest List (Individual + Groups tabs)
+    ├── events            — Events list
+    ├── forms             — Forms list
+    │   └── /forms/:formId — Form Builder
+    ├── broadcasts        — WhatsApp Broadcast list
+    ├── gallery/          — Gallery (own sub-nav)
+    │   ├── media         — Media grid
+    │   ├── albums        — Albums grid
+    │   ├── upload        — Upload page
+    │   └── people        — Face recognition people grid
+    ├── budget            — Budget (PRO only)
+    ├── guest-portal      — Guest Portal config (PRO only)
+    └── settings/         — Settings (own sub-nav)
+        ├── wedding       — Team + WhatsApp + Danger Zone
+        ├── usage         — Per-feature usage vs. limits
+        ├── activity      — Audit log
+        └── support       — Help/chat support</pre>
+
+    <!-- ────────────── 5. ONBOARDING ────────────── -->
+    <h2 id="onboarding">5. Onboarding &amp; Wedding Creation Flow</h2>
+
+    <h3>5.1 All Weddings Page (Empty State)</h3>
+    <div class="section-card">
+      <p><span class="feature-tag route">Route: /weddings</span></p>
+      <p><strong>Empty state copy:</strong> "Your wedding story starts here!"<br>
+      <strong>CTA:</strong> "New Wedding" button (red/primary)</p>
+      <p><strong>When weddings exist:</strong> Grid/list of wedding cards, each showing: couple names, date countdown, plan badge (Basic / PRO), quick-access metrics (guests, tasks).</p>
+    </div>
+
+    <h3>5.2 Plan Selection Modal</h3>
+    <p>Triggered by clicking "New Wedding". Shows 3 pricing tiers <em>before</em> any form appears.</p>
+    <ul>
+      <li>Each tier card shows: price, limits, included features</li>
+      <li>"Continue with Basic" → proceeds to wedding wizard</li>
+      <li>PRO → payment flow (Razorpay/Stripe) → then wizard</li>
+      <li>Big Indian Wedding → "Contact us" / WhatsApp redirect</li>
+    </ul>
+
+    <h3>5.3 Wedding Creation Wizard (4 Steps)</h3>
+    <div class="steps">
+      <div class="step">
+        <div class="step-num">1</div>
+        <div class="step-body">
+          <h4>Organiser Details</h4>
+          <ul>
+            <li><strong>Organiser type</strong> (radio): Self | Friends &amp; Family | Wedding Planner + Client</li>
+            <li><strong>Your name</strong> (text, required)</li>
+            <li><strong>Mobile number</strong> (phone input with country flag picker, required — used for WhatsApp)</li>
+            <li><strong>Display name</strong> (e.g. "Rohan &amp; Priya's Wedding")</li>
+            <li><strong>Wedding hashtag</strong> (e.g. "#RohanWedsPriya" — AI hashtag generator via "+" button)</li>
+          </ul>
+          <div class="callout"><strong>AI Hashtag Generator modal:</strong> Opens from "+" icon on hashtag field. User describes couple/wedding style → shows 3–5 generated suggestions → user picks one.</div>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num">2</div>
+        <div class="step-body">
+          <h4>Wedding Details</h4>
+          <ul>
+            <li><strong>Bride's name</strong>, <strong>Groom's name</strong></li>
+            <li><strong>Wedding date</strong> (date picker)</li>
+            <li><strong>Location / Venue</strong> (text with Google Places autocomplete)</li>
+            <li><strong>Description</strong> (textarea with AI generation):
+              <ul>
+                <li>Optional prompt: "add a prompt (e.g. sangeet invite, casual tone) — or leave blank and tap generate"</li>
+                <li>Tone selector: Professional | Casual | Poetic</li>
+                <li>Generate button (sparkle icon) → calls AI endpoint</li>
+                <li>Regenerate button once content exists</li>
+              </ul>
+            </li>
+          </ul>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num">3</div>
+        <div class="step-body">
+          <h4>Invite Planner (Skippable)</h4>
+          <ul>
+            <li>Optional: invite an external wedding planner to help manage</li>
+            <li>Fields: Planner's name, mobile number (WhatsApp), email</li>
+            <li>"Skip this step" link</li>
+            <li>On submit: sends WhatsApp message + email invite to planner with join link</li>
+          </ul>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num">4</div>
+        <div class="step-body">
+          <h4>Done!</h4>
+          <ul>
+            <li>Success animation / confetti</li>
+            <li>"Go to your wedding" CTA → navigates to <code>/weddings/:id/overview</code></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- ────────────── 6. FEATURES ────────────── -->
+    <h2 id="features">6. Feature Specifications</h2>
+
+    <h3>6.1 All Weddings Dashboard</h3>
+    <p><span class="feature-tag route">Route: /weddings</span></p>
+    <ul>
+      <li>Top nav bar: Wedd.AI logo, user avatar/profile menu, "New Wedding" button</li>
+      <li>Wedding cards grid (3 columns desktop → 1 mobile)</li>
+      <li>Each card: couple name, wedding date, plan badge, guest count, days to wedding, quick actions (Open, Settings)</li>
+      <li>Empty state with illustration + "New Wedding" CTA</li>
+    </ul>
+
+    <h3 id="feat-overview">6.2 Wedding Overview</h3>
+    <p><span class="feature-tag route">Route: /weddings/:id/overview</span></p>
+    <div class="section-card">
+      <h4>Countdown Banner</h4>
+      <p>Large display: "X days to go" / "Y hours to go" on wedding day. Wedding title, date, venue name.</p>
+      <h4>Metrics Row (4 tiles)</h4>
+      <ul>
+        <li>Guests added (current / limit)</li>
+        <li>Tasks complete (X of Y)</li>
+        <li>Events planned (count)</li>
+        <li>Members (team count)</li>
+      </ul>
+      <h4>Next Actions Panel</h4>
+      <p>AI/system-generated list of recommended next steps based on what is incomplete. Each action links to the relevant section. Examples: "Add your first guest", "Create an event", "Set up WhatsApp".</p>
+    </div>
+
+    <h3 id="feat-tasks">6.3 Tasks (Kanban Board)</h3>
+    <p><span class="feature-tag route">Route: /weddings/:id/tasks</span></p>
+    <p><strong>Tabs:</strong> Active | Archived &nbsp;|&nbsp; <strong>Columns:</strong> To Do | In Progress | Completed</p>
+
+    <h4>Auto-generated tasks on wedding creation</h4>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>ID</th><th>Title</th><th>Category</th><th>Priority</th></tr></thead>
+        <tbody>
+          <tr><td>PR-1</td><td>Add your guests</td><td>Contacts</td><td>High</td></tr>
+          <tr><td>PR-2</td><td>Invite a planner</td><td>Team</td><td>Medium</td></tr>
+          <tr><td>PR-3</td><td>Create guest groups</td><td>Contacts</td><td>Medium</td></tr>
+          <tr><td>PR-4</td><td>Create your events</td><td>Events</td><td>High</td></tr>
+          <tr><td>PR-5</td><td>Create RSVP form</td><td>Forms</td><td>High</td></tr>
+          <tr><td>PR-6</td><td>Set up guest portal</td><td>Portal</td><td>Medium</td></tr>
+          <tr><td>PR-7</td><td>Upload photos</td><td>Gallery</td><td>Low</td></tr>
+          <tr><td>PR-8</td><td>Set total budget</td><td>Budget</td><td>Medium</td></tr>
+          <tr><td>PR-9</td><td>(Additional task)</td><td>TBD</td><td>Low</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h4>Task Card Fields</h4>
+    <ul>
+      <li>ID (PR-N format, auto-increment)</li>
+      <li>Title, Category tag (coloured badge), Priority (up/down arrow)</li>
+      <li>Assignee avatar(s), Drag handle (reorder within column)</li>
+    </ul>
+
+    <h4>Toolbar</h4>
+    <ul>
+      <li>Filter: Priority | Category | Quick filters</li>
+      <li>Search bar ("Search tasks or PR-12")</li>
+      <li>"Create Task" button (opens creation modal)</li>
+      <li>View toggle: Kanban | List</li>
+    </ul>
+
+    <h4>Task Creation Modal Fields</h4>
+    <p>Title (required), Category, Priority (High/Medium/Low), Assignee (team member picker), Due date.</p>
+
+    <h3 id="feat-assistant">6.4 AI Assistant</h3>
+    <p><span class="feature-tag route">Route: /weddings/:id/assistant</span></p>
+    <p><strong>Layout:</strong> Full-height chat interface. Right-aligned user messages, left-aligned assistant replies.</p>
+    <h4>Quick Prompt Chips</h4>
+    <ul>
+      <li>"Write a WhatsApp invite for the Sangeet"</li>
+      <li>"Suggest a wedding hashtag for Rohan and Priya"</li>
+      <li>"What tasks should I prioritise this week?"</li>
+      <li>"Draft a reminder message for guests who haven't RSVP'd"</li>
+    </ul>
+    <div class="callout"><strong>System context:</strong> The assistant is aware of the wedding's name, date, location, events, and guest count, allowing personalised responses. Each message consumes 1 AI credit.</div>
+
+    <h3 id="feat-guests">6.5 Guest List &amp; Groups</h3>
+    <p><span class="feature-tag route">Route: /weddings/:id/guests</span></p>
+    <p><strong>Tabs:</strong> Individual | Groups &nbsp;|&nbsp; <strong>Header:</strong> "X contacts across Y groups" | "0 / 50 guests used"</p>
+
+    <h4>Individual Tab — Filters</h4>
+    <p>Status (All / Attending / Not Attending / Maybe / Not Invited) · Groups (multi-select) · Tags · Added by · Search · Reset · "Create" button</p>
+
+    <h4>Guest Card Fields</h4>
+    <ul>
+      <li>Avatar with initials, Full name, Mobile number</li>
+      <li>RSVP status badge (colour-coded), Group membership chips, Tags, "Added by"</li>
+      <li>Actions: Edit, Delete, Send message</li>
+    </ul>
+
+    <h4>Add Guest Modal Fields</h4>
+    <p>Full Name* · Mobile Number (WhatsApp) · Email (optional) · RSVP Status · Groups (multi-select) · Tags · Notes</p>
+    <p><strong>Bulk import:</strong> CSV upload button</p>
+
+    <h4>Groups Tab</h4>
+    <p><strong>RSVP Groups</strong> (system-defined, cannot be deleted): Attending · Not Attending · Maybe · Not Invited</p>
+    <p><strong>Invited Groups</strong> (custom): User-created named groups (e.g. "Bride's Side", "VIP"). Each group: name, member count, colour. Assignable to events.</p>
+
+    <h3 id="feat-events">6.6 Events</h3>
+    <p><span class="feature-tag route">Route: /weddings/:id/events</span> &nbsp; <span class="feature-tag">Limit: 0 / 4 events (Basic)</span></p>
+    <p><strong>Empty state:</strong> "New Event? Let's Plan It! Discover our easy-to-use planning tools." + "New Event" CTA</p>
+
+    <h4>New Event Slide-in Panel Fields</h4>
+    <ul>
+      <li><strong>Event Name*</strong> (placeholder: "Haldi")</li>
+      <li><strong>Start Date &amp; Time*</strong> / <strong>End Date &amp; Time*</strong> (date-time picker)</li>
+      <li><strong>Location*</strong> (placeholder: "The Rambagh Palace, Jaipur")</li>
+      <li><strong>Address</strong> (placeholder: "Near the main gate")</li>
+      <li><strong>Description</strong> with AI generation — prompt textarea + Tone dropdown (Professional | Casual | Poetic) + Generate button (disabled until Event Name filled)</li>
+      <li><strong>Color</strong> (hex colour picker, default: #3498db)</li>
+      <li><strong>Selected group</strong> (group picker — which guest groups attend this event)</li>
+    </ul>
+
+    <h3 id="feat-forms">6.7 Forms Builder</h3>
+    <p><span class="feature-tag route">Route: /weddings/:id/forms</span> &nbsp; <span class="feature-tag route">Builder: /weddings/:id/forms/:formId</span></p>
+    <p><strong>Forms list tabs:</strong> Published | Draft | Closed &nbsp;|&nbsp; <span class="feature-tag">Limit: 0 / 2 forms (Basic)</span></p>
+
+    <h4>New Form Modal — Step 1: Template Selection</h4>
+    <ul>
+      <li><strong>Blank Form</strong> (visible on Basic): "Start fresh with a completely blank form you can customize entirely."</li>
+      <li>Additional templates potentially on PRO (RSVP template, Meal preference, etc.)</li>
+    </ul>
+
+    <h4>New Form Modal — Step 2: Basic Details</h4>
+    <ul>
+      <li>Form Title* (required)</li>
+      <li>Form Description (with AI generation — same prompt + tone pattern)</li>
+    </ul>
+
+    <h4>Form Builder — Create Tab</h4>
+    <p><strong>Top toolbar:</strong> Preview · Appearance (colours/fonts/branding) · Conditions (conditional logic)</p>
+
+    <h4>AI Document Upload Toggles</h4>
+    <ul>
+      <li><strong>Identity Proof:</strong> "Front and back, stored securely, never read by AI" — enables file upload field; AI extracts name/DOB/address</li>
+      <li><strong>Travel Docs:</strong> "AI fills in selected form fields automatically from your documents" — auto-populates form fields from passport/boarding pass</li>
+    </ul>
+
+    <h4>Auto-Collected Fields (always present, not deletable)</h4>
+    <ul>
+      <li>Full Name (placeholder: "Enter Full Name")</li>
+      <li>Mobile Number with WhatsApp (placeholder: "Enter Mobile Number with WhatsApp")</li>
+    </ul>
+
+    <h4>Question Types (user-added)</h4>
+    <ul>
+      <li>Short answer (single-line text)</li>
+      <li>Long answer (multi-line textarea)</li>
+      <li>Yes / No (checkbox)</li>
+      <li>Choose one (radio buttons)</li>
+      <li>Choose one (dropdown)</li>
+      <li>Choose several (dropdown / multi-select)</li>
+      <li>Pick a date (date picker)</li>
+    </ul>
+    <p>Each question block: question text input · type dropdown · "Auto-fill from uploaded document" toggle · Required toggle · Drag handle · Delete button</p>
+    <p><strong>Publish button</strong> (Draft → Published) &nbsp;|&nbsp; <strong>Save shortcut:</strong> Ctrl+S</p>
+
+    <h4>Form Settings Tab</h4>
+    <p>Form URL/shareable link · Linked events · Submission notifications (email/WhatsApp to organiser) · Close after X responses · Close after date</p>
+
+    <h4>Published Form (Guest-facing)</h4>
+    <p>Hosted at <code>app.wedd.ai/f/:formId</code>. Mobile-first. Collects Name + WhatsApp + custom answers. On submit: guest auto-added to guest list with RSVP status.</p>
+
+    <h3 id="feat-broadcasts">6.8 Broadcasts (WhatsApp)</h3>
+    <p><span class="feature-tag route">Route: /weddings/:id/broadcasts</span> &nbsp; <span class="feature-tag">Limit: 0 / 100 WA messages (Basic)</span></p>
+
+    <h4>Stats Row (4 tiles)</h4>
+    <p>Broadcasts sent · Average read rate (%) · Still to RSVP · Guests never messaged</p>
+
+    <h4>WhatsApp Connection Options</h4>
+    <div class="section-card">
+      <p><strong>Option A — Send from Wedd.ai:</strong> "Our number. Connects instantly, nothing to set up." One-click connect; messages appear from shared Wedd.ai number.</p>
+      <p><strong>Option B — Use your own WhatsApp number (BETA):</strong> "Your team keeps answering on this handset as usual." India phone input + Connect → QR scan or OTP flow.</p>
+    </div>
+
+    <h4>New Broadcast Composer Fields</h4>
+    <ul>
+      <li>Audience: All guests | Specific groups | Specific RSVP statuses</li>
+      <li>Message template (textarea with variables: <code>&#123;&#123;name&#125;&#125;</code>, <code>&#123;&#123;event_name&#125;&#125;</code>)</li>
+      <li>AI message drafting</li>
+      <li>Attachments: Image, PDF</li>
+      <li>Schedule: Send now | Schedule for later (date-time picker)</li>
+      <li>Preview — shows how message looks on WhatsApp</li>
+    </ul>
+
+    <h4>Broadcast List Item</h4>
+    <p>Message snippet · Audience size · Delivery status (Sent/Sending/Failed) · Read rate % · Replies count · "Needs attention" badge · Expiry date</p>
+
+    <h3 id="feat-gallery">6.9 Gallery</h3>
+    <p><span class="feature-tag route">Route: /weddings/:id/gallery/*</span> &nbsp; <span class="feature-tag">Storage: 0 Bytes / 1 GB (Basic)</span></p>
+    <div class="callout">Gallery has its <strong>own sidebar sub-navigation</strong> that replaces the main sidebar while inside: Media · Albums · Upload · People · ← Back</div>
+
+    <h4>Media Tab</h4>
+    <p>Filters: Configuration · Media type · Layout · Group by · Uploaded by. Actions: multi-select for bulk (Download ZIP, Delete, Move to album, Share).</p>
+
+    <h4>Albums Tab</h4>
+    <p>Grid of album cards (cover photo, name, photo count). "+" card to create new album. Albums can be linked to events.</p>
+
+    <h4>Upload Tab</h4>
+    <p>Drag-and-drop zone. Supports JPG, PNG, HEIC, MP4, MOV. Progress indicator per file. Auto-assign to event (optional).</p>
+
+    <h4>People Tab (AI Face Recognition)</h4>
+    <p><em>Empty state:</em> "No people found yet. Upload some photos and we'll use smart face recognition to automatically identify people in your media."</p>
+    <p>When photos uploaded: AI auto-clusters faces → user names each cluster → click person → all photos featuring that face → "Share" button to share person's photo collection with guests.</p>
+
+    <h3 id="feat-budget">6.10 Budget</h3>
+    <p><span class="feature-tag route">Route: /weddings/:id/budget</span> &nbsp; <span class="feature-tag pro">PRO only</span></p>
+    <div class="paywall-demo">
+      <div class="lock">🔒</div>
+      <p><strong>Basic plan paywall:</strong> "Budget isn't included in this plan. Upgrade this wedding to use it."</p>
+    </div>
+    <h4>PRO Functionality</h4>
+    <ul>
+      <li>Set total wedding budget</li>
+      <li>Budget categories (Venue, Catering, Photography, Décor, Entertainment, Attire, etc.)</li>
+      <li>Per-category budget allocation</li>
+      <li>Expense tracking (amount, vendor, category, payment status)</li>
+      <li>Budget vs. actual spend overview, balance remaining</li>
+      <li>Export to PDF/CSV</li>
+    </ul>
+
+    <h3 id="feat-portal">6.11 Guest Portal</h3>
+    <p><span class="feature-tag route">Route: /weddings/:id/guest-portal</span> &nbsp; <span class="feature-tag pro">PRO only</span></p>
+    <div class="paywall-demo">
+      <div class="lock">🔒</div>
+      <p><strong>Basic plan paywall:</strong> "Guest portal isn't included in this plan. Upgrade this wedding to use it."</p>
+    </div>
+    <h4>PRO Functionality</h4>
+    <ul>
+      <li>Branded, publicly shareable URL for wedding guests</li>
+      <li>Couple names, wedding date, event schedule, venue details</li>
+      <li>Embedded RSVP form</li>
+      <li>Gallery (shared photos)</li>
+      <li>WhatsApp contact button, map/directions to venue</li>
+      <li>Custom styling to match wedding theme/colours</li>
+      <li>Toggle to enable/disable portal</li>
+    </ul>
+
+    <h3 id="feat-settings">6.12 Settings</h3>
+    <p><span class="feature-tag route">Route: /weddings/:id/settings/*</span></p>
+    <p><strong>Sub-navigation:</strong> Wedding | Usage | Activity | Support</p>
+
+    <h4>Settings &gt; Wedding</h4>
+    <p><strong>Team section:</strong> "Manage Planners" → view team, invite by WhatsApp/email, remove, set roles (Owner / Planner / Viewer)</p>
+    <p><strong>WhatsApp section:</strong> Configure sending number (Wedd.ai shared or own number BETA)</p>
+    <p><strong>Danger Zone:</strong> Delete Wedding button. "Deleting this wedding removes it from your account and hides it everywhere. This action requires WhatsApp verification." Confirmation: sends OTP to owner's WhatsApp.</p>
+
+    <h4>Settings &gt; Usage</h4>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Module</th><th>Used</th><th>Limit</th></tr></thead>
+        <tbody>
+          <tr><td>Guest List – Guests</td><td>0</td><td>50</td></tr>
+          <tr><td>Guest List – Groups</td><td>0</td><td>10</td></tr>
+          <tr><td>Tasks</td><td>0</td><td>25</td></tr>
+          <tr><td>Events</td><td>0</td><td>4</td></tr>
+          <tr><td>Forms</td><td>1</td><td>2</td></tr>
+          <tr><td>Gallery – Albums</td><td>0</td><td>—</td></tr>
+          <tr><td>Gallery – Photos</td><td>0</td><td>—</td></tr>
+          <tr><td>Gallery – Videos</td><td>0</td><td>—</td></tr>
+          <tr><td>Gallery – Storage</td><td>0 Bytes</td><td>1 GB</td></tr>
+          <tr><td>AI Credits</td><td>0</td><td>100</td></tr>
+          <tr><td>Planners / Team Members</td><td>1</td><td>2</td></tr>
+          <tr><td>Broadcasts / WA Messages</td><td>0</td><td>100</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p><strong>Current plan banner:</strong> "Basic – 14 days left. Every new wedding starts here, on the house." + "Upgrade" button.</p>
+
+    <h4>Settings &gt; Activity</h4>
+    <p>Chronological audit log. Each entry: user avatar, username, action description, timestamp (e.g. "3d ago"). Filter by member, action type, date range.</p>
+
+    <h4>Settings &gt; Support</h4>
+    <ul>
+      <li>"Need help? Open the assistant to search our help docs or chat with our support team."</li>
+      <li>"Get Chat Support" button (in-app chat widget)</li>
+      <li>Email: <code>admin@wedd.ai</code></li>
+      <li>Phone: <code>+91 83035 68185</code></li>
+    </ul>
+
+    <!-- ────────────── 7. AI ────────────── -->
+    <h2 id="ai">7. AI Features</h2>
+    <div class="callout">All AI features consume <strong>AI credits</strong> — 100 on Basic, 2,000 on PRO.</div>
+
+    <h3>7.1 AI Description Generator</h3>
+    <p><strong>Where:</strong> Wedding creation wizard (Step 2), Events, Forms</p>
+    <ol>
+      <li>User types optional prompt ("e.g. sangeet invite, casual tone") OR leaves blank</li>
+      <li>Selects tone from dropdown (Professional / Casual / Poetic)</li>
+      <li>Clicks sparkle icon → loading → AI-generated text appears in textarea</li>
+      <li>User edits or clicks regenerate</li>
+      <li>Save/continue uses the text</li>
+    </ol>
+
+    <h3>7.2 AI Hashtag Generator</h3>
+    <p><strong>Where:</strong> Wedding creation wizard (Step 1), Wedding display name field</p>
+    <ol>
+      <li>User clicks "+" button next to hashtag field</li>
+      <li>Modal opens with prompt textarea + generate button</li>
+      <li>Shows 3–5 hashtag suggestions</li>
+      <li>User selects one → applied to field</li>
+    </ol>
+
+    <h3>7.3 AI Chat Assistant</h3>
+    <p><strong>Where:</strong> <code>/weddings/:id/assistant</code></p>
+    <ul>
+      <li>Draft WhatsApp invite messages, suggest hashtags and themes</li>
+      <li>Prioritise tasks / give planning advice</li>
+      <li>Answer wedding planning FAQs</li>
+      <li>Has context: wedding name, date, location, event list, guest count</li>
+    </ul>
+
+    <h3>7.4 AI Face Recognition</h3>
+    <p><strong>Where:</strong> Gallery &gt; People</p>
+    <ul>
+      <li>On photo upload, photos sent to face recognition API</li>
+      <li>Faces auto-clustered into person groups</li>
+      <li>User labels each cluster with a name</li>
+      <li>All photos featuring that face accessible in one view</li>
+      <li>Guests can be linked to their photo cluster (tap to find their photos)</li>
+    </ul>
+
+    <h3>7.5 AI Document Auto-Fill (Travel Docs)</h3>
+    <p><strong>Where:</strong> Form Builder (per-form toggle)</p>
+    <ul>
+      <li>Guest uploads travel document (passport, boarding pass) when filling form</li>
+      <li>AI extracts: name, date of birth, nationality, flight details</li>
+      <li>Auto-populates matching form fields</li>
+      <li>Document stored securely (never used for AI training)</li>
+    </ul>
+
+    <!-- ────────────── 8. WHATSAPP ────────────── -->
+    <h2 id="whatsapp">8. WhatsApp Integration Architecture</h2>
+    <div class="callout">WhatsApp is the <strong>primary communication channel</strong> throughout the app.</div>
+
+    <h3>8.1 Two Sending Modes</h3>
+    <ol>
+      <li><strong>Shared Wedd.ai number:</strong> Platform manages WhatsApp Business API. Zero setup. Messages appear from Wedd.ai's number.</li>
+      <li><strong>User's own number (BETA):</strong> User connects personal/business WhatsApp via QR code scan or OTP. Messages appear from their own number. Team still responds on the same handset.</li>
+    </ol>
+
+    <h3>8.2 WhatsApp Touchpoints</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Touchpoint</th><th>Trigger</th><th>Content</th></tr></thead>
+        <tbody>
+          <tr><td>Planner invite</td><td>Wizard Step 3 or Settings &gt; Team</td><td>Invite link + wedding name</td></tr>
+          <tr><td>RSVP invite</td><td>Broadcast or individual guest</td><td>Event info + form link</td></tr>
+          <tr><td>Broadcast message</td><td>Manual from Broadcasts section</td><td>Custom message to guest groups</td></tr>
+          <tr><td>RSVP reminder</td><td>Manual or scheduled</td><td>"You haven't replied yet"</td></tr>
+          <tr><td>Guest portal link</td><td>Manual broadcast</td><td>Link to guest portal</td></tr>
+          <tr><td>Delete wedding OTP</td><td>Settings &gt; Delete Wedding</td><td>Verification code</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>8.3 Message Quota</h3>
+    <ul>
+      <li>Basic: 100 total WhatsApp messages per wedding</li>
+      <li>PRO: 2,000 per wedding</li>
+      <li>Real-time display in header: "0 / 100 WhatsApp messages used"</li>
+    </ul>
+
+    <!-- ────────────── 9. NAV ────────────── -->
+    <h2 id="nav">9. Navigation &amp; Layout</h2>
+
+    <h3>9.1 Global Layout (within a wedding)</h3>
+    <pre>┌────────────────────────────────────────────┐
+│ [Logo]  ← Back    [Wedding Name]           │  ← Top banner (narrow)
+├─────────┬──────────────────────────────────┤
+│ Sidebar │  Main Content Area               │
+│         │                                  │
+│ • All Weddings                             │
+│ • Wedding Overview                         │
+│ • Tasks                                    │
+│ • Assistant                                │
+│ • Guest List                               │
+│ • Events                                   │
+│ • Forms                                    │
+│ • Broadcasts                               │
+│ • Gallery                                  │
+│ • Budget      (lock icon on Basic)         │
+│ • Guest Portal (lock icon on Basic)        │
+│ • Settings                                 │
+│─────────│                                  │
+│ Install App (PWA)                          │
+│ [Avatar] [Name] [Plan] ▶                   │
+└─────────┴──────────────────────────────────┘</pre>
+
+    <h4>Sidebar Details</h4>
+    <ul>
+      <li>Fixed width ~110px on desktop (icon + label)</li>
+      <li>Collapsible (Collapse sidebar button)</li>
+      <li>Active item: highlighted with red/pink background + bold label</li>
+      <li>Locked items (Budget, Guest Portal on Basic): shown with lock icon but still clickable → shows paywall page</li>
+    </ul>
+
+    <h3>9.2 Gallery Sub-Navigation</h3>
+    <p>Gallery replaces main sidebar with its own nav: Media · Albums · Upload · People · ← Back to return to main wedding nav.</p>
+
+    <h3>9.3 Settings Sub-Navigation</h3>
+    <p>Same pattern: Settings · Wedding · Usage · Activity · Support.</p>
+
+    <h3>9.4 Mobile Layout</h3>
+    <ul>
+      <li>Sidebar collapses to bottom tab bar or hamburger menu</li>
+      <li>All slide-in panels become full-screen modals on mobile</li>
+      <li>Gallery uses swipeable grid on touch</li>
+      <li>Kanban board scrolls horizontally on mobile</li>
+      <li>PWA install prompt appears as persistent bottom banner</li>
+    </ul>
+
+    <!-- ────────────── 10. PWA ────────────── -->
+    <h2 id="pwa">10. PWA Requirements</h2>
+    <p><strong>Install prompt:</strong> Persistent banner at bottom of sidebar: "Install App" with install icon + "Dismiss" (×) button.</p>
+    <ul>
+      <li><code>manifest.json</code> with app name, icons, theme colour (#e74c3c or similar red)</li>
+      <li>Service worker for offline caching of last-viewed data</li>
+      <li>Push notifications (for RSVP responses, task updates — if user allows)</li>
+      <li>App-like experience on iOS and Android (no browser chrome)</li>
+      <li>Home screen icon</li>
+    </ul>
+
+    <!-- ────────────── 11. LIMITS ────────────── -->
+    <h2 id="limits">11. Plan Limits &amp; Enforcement</h2>
+
+    <h3>11.1 Hard Limits (blocks action)</h3>
+    <p>When a user tries to exceed a hard limit:</p>
+    <ol>
+      <li>Shows inline error: "You've reached your limit of X. Upgrade to add more."</li>
+      <li>Blocks the creation action</li>
+      <li>Shows "Upgrade plan" CTA inline</li>
+    </ol>
+    <p><strong>Hard limits:</strong> Guests, Events, Tasks, Forms, Team Members, WhatsApp Messages, Storage</p>
+
+    <h3>11.2 Soft Limits (feature paywall)</h3>
+    <p>Budget and Guest Portal show full-page paywalls with: lock icon, "[Feature] isn't included in this plan", "Upgrade this wedding to use it.", "Back to wedding" and "Upgrade plan" buttons.</p>
+
+    <h3>11.3 AI Credit Depletion</h3>
+    <p>When AI credits reach 0: AI buttons become disabled. Tooltip: "You've used all your AI credits. Upgrade to get more."</p>
+
+    <h3>11.4 Real-Time Usage Display</h3>
+    <p>Every section header shows: <code>[current] / [limit] [item] used</code></p>
+    <p>e.g. "0 / 50 guests used" · "0 / 4 events used" · "0 / 100 WhatsApp messages used"</p>
+
+    <!-- ────────────── 12. NFR ────────────── -->
+    <h2 id="nfr">12. Non-Functional Requirements</h2>
+
+    <h3>12.1 Performance</h3>
+    <ul>
+      <li>Page load &lt; 2s on 4G</li>
+      <li>AI generation responses &lt; 5s (show skeleton/spinner during generation)</li>
+      <li>Photo upload with progress indicator; background processing for face recognition</li>
+    </ul>
+
+    <h3>12.2 Mobile-First Responsive Design</h3>
+    <ul>
+      <li>All features usable on iPhone/Android browsers</li>
+      <li>Touch-friendly tap targets (min 44×44px)</li>
+      <li>No horizontal scroll on mobile</li>
+      <li>Kanban board scrolls horizontally on mobile</li>
+    </ul>
+
+    <h3>12.3 Data Security</h3>
+    <ul>
+      <li>Identity Proof and Travel Docs stored with encryption at rest</li>
+      <li>"Never read by AI" — documents used only for field extraction, not model training</li>
+      <li>WhatsApp verification required for destructive actions (delete wedding)</li>
+    </ul>
+
+    <h3>12.4 Internationalisation</h3>
+    <ul>
+      <li>Indian market primary: INR pricing, India default on phone inputs</li>
+      <li>Date format: DD MMM YYYY (e.g. "11 Nov 2026")</li>
+      <li>Time format: 12-hour with AM/PM</li>
+      <li>Language: English (Indian English copy)</li>
+    </ul>
+
+    <h3>12.5 Branding &amp; Design System</h3>
+    <ul>
+      <li><strong>Primary colour:</strong> Red/coral (#e74c3c or similar)</li>
+      <li><strong>Background:</strong> Off-white / very light grey</li>
+      <li><strong>Sidebar:</strong> White with light shadow</li>
+      <li><strong>Active state:</strong> Light red/pink fill + red text</li>
+      <li><strong>Typography:</strong> Clean sans-serif (Inter or similar)</li>
+      <li><strong>Empty states:</strong> Friendly illustration + descriptive copy + primary CTA</li>
+      <li><strong>Loading states:</strong> Skeleton screens or spinner</li>
+      <li><strong>Destructive actions:</strong> Confirmation dialogs; "Danger Zone" section in red</li>
+    </ul>
+
+    <h3>12.6 Audit &amp; Activity Logging</h3>
+    <p>All create/update/delete actions logged to activity feed. Fields: actor (user), action, target (entity name), timestamp.</p>
+
+    <h3>12.7 Support Contacts</h3>
+    <ul>
+      <li>In-app chat support widget (Settings &gt; Support)</li>
+      <li>Email: <code>admin@wedd.ai</code></li>
+      <li>Phone: <code>+91 83035 68185</code></li>
+    </ul>
+
+    <!-- ────────────── APPENDIX ────────────── -->
+    <h2 id="appendix">Appendix: Key Copy Reference</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Location</th><th>Exact Copy</th></tr></thead>
+        <tbody>
+          <tr><td>All Weddings empty state</td><td>"Your wedding story starts here!"</td></tr>
+          <tr><td>Events empty state</td><td>"New Event? Let's Plan It! Discover our easy-to-use planning tools."</td></tr>
+          <tr><td>Forms empty state</td><td>"New form? Let's create it! Discover our easy-to-use form-building tools."</td></tr>
+          <tr><td>Albums empty state</td><td>"No albums found. Create your first album to get started!"</td></tr>
+          <tr><td>People (Gallery) empty state</td><td>"No people found yet. Upload some photos and we'll use smart face recognition to automatically identify people in your media."</td></tr>
+          <tr><td>Broadcasts empty state</td><td>"Connect WhatsApp to send broadcasts. Broadcasts are sent from the WhatsApp number connected to this wedding. Connect one to send your first broadcast!"</td></tr>
+          <tr><td>Budget paywall</td><td>"Budget isn't included in this plan. Upgrade this wedding to use it."</td></tr>
+          <tr><td>Guest Portal paywall</td><td>"Guest portal isn't included in this plan. Upgrade this wedding to use it."</td></tr>
+          <tr><td>AI description prompt</td><td>"Optional: add a prompt (e.g. sangeet invite, casual tone) — or leave blank and tap generate to let AI draft it."</td></tr>
+          <tr><td>Form auto-fields notice</td><td>"Name and Contact Number are collected automatically. We'll collect the name and contact number of each guest to help the wedding planner organize responses."</td></tr>
+          <tr><td>Delete wedding warning</td><td>"Deleting this wedding removes it from your account and hides it everywhere. This action requires WhatsApp verification."</td></tr>
+          <tr><td>Basic trial badge</td><td>"Every new wedding starts here, on the house."</td></tr>
+          <tr><td>WhatsApp Option A</td><td>"Our number. Connects instantly, nothing to set up."</td></tr>
+          <tr><td>WhatsApp Option B</td><td>"Your team keeps answering on this handset as usual."</td></tr>
+          <tr><td>Support intro</td><td>"Need help? Open the assistant to search our help docs or chat with our support team."</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <hr>
+    <p style="color: var(--muted); font-size: 13px; text-align: center;">wedd.ai PRD · Generated October 2026 · Based on live product audit of app.wedd.ai</p>
+
+  </main>
+</div>
+
+<script>
+  // Highlight active TOC link on scroll
+  const sections = document.querySelectorAll('h2[id], h3[id]');
+  const tocLinks = document.querySelectorAll('.toc a');
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        tocLinks.forEach(link => link.classList.remove('active'));
+        const active = document.querySelector(`.toc a[href="#${entry.target.id}"]`);
+        if (active) active.classList.add('active');
+      }
+    });
+  }, { rootMargin: '-60px 0px -70% 0px' });
+  sections.forEach(s => observer.observe(s));
+</script>
+</body>
+</html>

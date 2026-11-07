@@ -1,0 +1,14 @@
+## Project rules
+- The homepage entrance is isolated in GarlandEntrance, runs once per browser visit, and bypasses reduced motion so decorative animation never delays navigation elsewhere.
+- Public policy routes share PolicyPage and SiteFooter; policy copy must distinguish prototype behaviour from live services to avoid unsupported promises.
+- Public homepage and pricing share SiteFooter; pricing's closing offer reads shared pricing data to prevent content drift.
+- The public About Us page uses SiteFooter and its own route metadata so the company story remains independently shareable.
+- Sign-in and sign-up share WeddingAuthVideo in a viewport-height pane so form height cannot change the video crop.
+- The homepage impact card reports flips to its parent so the adjacent photo stays synchronized with the visible face.
+- Pricing reads shared amounts from src/data/checkout.ts and comparison data from src/data/pricing.ts so checkout and public offers stay consistent.
+- Contact enquiries use the validated public contact server function and private contact_submissions table; demo identities never authorize reading submissions.
+- Demo data lives only in `src/data/` (types, seed, engine, store); screens read from there so a backend can replace it in one place.
+- Schedule impact/slack is computed by the deterministic `src/data/engine.ts`, never by AI; keep `engine.test.ts` passing with the PRD's seeded numbers.
+- Signed-in screens are `_app.*` routes sharing the `_app.tsx` sidebar layout.
+- Editable event metadata uses the demo store and `useEvents`; event/task/vendor selectors live in `src/data/events.ts` so all screens share the same records without changing the deterministic schedule.
+- Prototype identities and planner permission helpers live in `src/data/planner.ts`; persisted proposals and task updates use the shared demo store so both roles read the same wedding. These are UI demo permissions, not production authentication or server authorization.

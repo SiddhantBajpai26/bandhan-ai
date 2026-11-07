@@ -1,0 +1,248 @@
+@import "tailwindcss" source(none);
+@source "../src";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+/* Bandhan AI design system — Wine & Gold on ivory. All colours oklch. */
+
+@theme inline {
+  --font-serif: "Inter", system-ui, sans-serif;
+  --font-brand: "Playfair Display", Georgia, serif;
+  --font-hindi: "Tiro Devanagari Hindi", "Mukta", serif;
+  --font-sans: "Inter", "Mukta", system-ui, sans-serif;
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-gold: var(--gold);
+  --color-feedback-yellow: var(--feedback-yellow);
+  --color-feedback-orange: var(--feedback-orange);
+  --color-feedback-ink: var(--feedback-ink);
+  --color-event-haldi: var(--ev-haldi-1);
+  --color-event-mehendi: var(--ev-mehendi-1);
+  --color-event-sangeet: var(--ev-sangeet-1);
+  --color-event-wedding: var(--ev-wedding-1);
+  --color-event-reception: var(--ev-reception-1);
+  --color-rose: var(--rose);
+  --color-gold-foreground: var(--gold-foreground);
+  --color-blush: var(--blush);
+  --color-ivory: var(--ivory);
+  --color-wine-deep: var(--wine-deep);
+  --color-conflict: var(--conflict);
+  --color-conflict-soft: var(--conflict-soft);
+  --color-atrisk: var(--atrisk);
+  --color-atrisk-soft: var(--atrisk-soft);
+  --color-ontrack: var(--ontrack);
+  --color-ontrack-soft: var(--ontrack-soft);
+  --color-blocked: var(--blocked);
+  --color-blocked-soft: var(--blocked-soft);
+  --color-delayed: var(--delayed);
+  --color-delayed-soft: var(--delayed-soft);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-chart-1: var(--primary);
+  --color-chart-2: var(--gold);
+  --color-chart-3: var(--blush);
+  --color-chart-4: var(--ontrack);
+  --color-chart-5: var(--blocked);
+}
+
+:root {
+  --radius: 0.875rem;
+  --ivory: oklch(0.968 0.014 85);
+  --background: oklch(0.977 0.016 70.5);
+  --foreground: oklch(0.22 0.03 10);
+  --card: oklch(0.993 0.006 85);
+  --card-foreground: oklch(0.22 0.03 10);
+  --popover: oklch(0.993 0.006 85);
+  --popover-foreground: oklch(0.22 0.03 10);
+  --primary: oklch(0.348 0.128 0.9);
+  --primary-foreground: oklch(0.977 0.016 70.5);
+  --wine-deep: oklch(0.27 0.08 13);
+  --secondary: oklch(0.94 0.02 60);
+  --secondary-foreground: oklch(0.3 0.08 13);
+  --muted: oklch(0.945 0.016 80);
+  --muted-foreground: oklch(0.48 0.03 20);
+  --accent: oklch(0.9 0.035 20);
+  --accent-foreground: oklch(0.3 0.08 13);
+  --gold: oklch(0.742 0.12 79.1);
+  --feedback-yellow: oklch(0.795 0.166 78);
+  --feedback-orange: oklch(0.705 0.19 48);
+  --feedback-ink: oklch(0.16 0.01 65);
+  --rose: oklch(0.525 0.155 17.6);
+  --ev-haldi-1: oklch(0.93 0.09 92); --ev-haldi-2: oklch(0.85 0.14 85);
+  --ev-mehendi-1: oklch(0.92 0.06 120); --ev-mehendi-2: oklch(0.82 0.09 115);
+  --ev-sangeet-1: oklch(0.91 0.07 60); --ev-sangeet-2: oklch(0.8 0.13 55);
+  --ev-cocktail-1: oklch(0.9 0.05 20); --ev-cocktail-2: oklch(0.78 0.09 15);
+  --ev-wedding-1: oklch(0.88 0.07 35); --ev-wedding-2: oklch(0.74 0.13 32);
+  --ev-reception-1: oklch(0.94 0.04 80); --ev-reception-2: oklch(0.84 0.07 75);
+  --gold-foreground: oklch(0.22 0.03 10);
+  --blush: oklch(0.86 0.045 20);
+  --destructive: oklch(0.55 0.2 27);
+  --destructive-foreground: oklch(0.98 0 0);
+  --border: oklch(0.9 0.02 70);
+  --input: oklch(0.88 0.02 70);
+  --ring: oklch(0.348 0.128 0.9);
+
+  --conflict: oklch(0.54 0.2 27);
+  --conflict-soft: oklch(0.94 0.04 25);
+  --atrisk: oklch(0.7 0.15 68);
+  --atrisk-soft: oklch(0.95 0.05 80);
+  --ontrack: oklch(0.52 0.11 155);
+  --ontrack-soft: oklch(0.94 0.04 155);
+  --blocked: oklch(0.48 0.03 250);
+  --blocked-soft: oklch(0.93 0.01 250);
+  --delayed: oklch(0.6 0.15 45);
+  --delayed-soft: oklch(0.94 0.04 50);
+
+  --sidebar: oklch(0.955 0.018 80);
+  --sidebar-foreground: oklch(0.25 0.04 12);
+  --sidebar-primary: oklch(0.348 0.128 0.9);
+  --sidebar-primary-foreground: oklch(0.975 0.012 85);
+  --sidebar-accent: oklch(0.91 0.03 30);
+  --sidebar-accent-foreground: oklch(0.3 0.08 13);
+  --sidebar-border: oklch(0.9 0.02 70);
+  --sidebar-ring: oklch(0.36 0.11 13);
+
+  --gradient-wine: linear-gradient(135deg, var(--primary), var(--wine-deep));
+  --gradient-ivory: linear-gradient(180deg, var(--background), var(--muted));
+  --shadow-soft: 0 1px 2px color-mix(in oklab, var(--foreground) 6%, transparent),
+    0 8px 24px -12px color-mix(in oklab, var(--primary) 18%, transparent);
+  --shadow-elegant: 0 24px 60px -24px color-mix(in oklab, var(--primary) 35%, transparent);
+}
+
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  h1, h2, h3, h4 {
+    font-family: var(--font-serif);
+    letter-spacing: -0.01em;
+  }
+}
+
+@utility shadow-soft {
+  box-shadow: var(--shadow-soft);
+}
+@utility shadow-elegant {
+  box-shadow: var(--shadow-elegant);
+}
+@utility bg-gradient-wine {
+  background-image: var(--gradient-wine);
+}
+@utility bg-gradient-ivory {
+  background-image: var(--gradient-ivory);
+}
+
+a, button, [role="button"], label[for], summary, select, input[type="range"] {
+  cursor: pointer;
+}
+@keyframes marquee-x {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+@utility animate-marquee {
+  animation: marquee-x 45s linear infinite;
+}
+@utility animate-marquee-reverse {
+  animation: marquee-x 50s linear infinite reverse;
+}
+
+/* A brief floral welcome; the original homepage remains underneath. */
+.garland-entrance {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  overflow: hidden;
+  background: var(--background);
+}
+.garland-entrance-stage {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.garland-entrance-strand {
+  position: absolute;
+  width: min(42vw, 360px, 38svh);
+  aspect-ratio: 4 / 7;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+.garland-entrance-strand img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.garland-entrance-left {
+  right: 50%;
+  margin-right: -3.5%;
+  transform: translateX(-50vw) rotate(-12deg);
+}
+.garland-entrance-right {
+  left: 50%;
+  margin-left: -3.5%;
+  transform: translateX(50vw) rotate(12deg);
+}
+.garland-entrance-right img { transform: scaleX(-1); }
+.garland-entrance-ready { animation: garland-reveal 4.8s ease-in-out forwards; }
+.garland-entrance-ready .garland-entrance-left {
+  animation: garland-meet-left 3.2s cubic-bezier(0.45, 0, 0.25, 1) forwards;
+}
+.garland-entrance-ready .garland-entrance-right {
+  animation: garland-meet-right 3.2s cubic-bezier(0.45, 0, 0.25, 1) forwards;
+}
+@keyframes garland-meet-left {
+  0% { opacity: 0; transform: translateX(-50vw) rotate(-12deg); }
+  15% { opacity: 1; }
+  78% { opacity: 1; transform: translateX(0) rotate(2deg); }
+  100% { opacity: 1; transform: translateX(0) rotate(0); }
+}
+@keyframes garland-meet-right {
+  0% { opacity: 0; transform: translateX(50vw) rotate(12deg); }
+  15% { opacity: 1; }
+  78% { opacity: 1; transform: translateX(0) rotate(-2deg); }
+  100% { opacity: 1; transform: translateX(0) rotate(0); }
+}
+@keyframes garland-reveal {
+  0%, 68% { opacity: 1; }
+  100% { opacity: 0; visibility: hidden; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .garland-entrance { display: none; }
+}

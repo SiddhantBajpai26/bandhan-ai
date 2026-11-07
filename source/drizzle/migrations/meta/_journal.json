@@ -1,0 +1,34 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1794031083309,
+      "tag": "0000_create_contact_submissions",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1794052800000,
+      "tag": "0001_identity_and_membership",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1794052900000,
+      "tag": "0002_restrict_contact_grants",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1794060000000,
+      "tag": "0003_events_tasks_plan",
+      "breakpoints": true
+    }
+  ]
+}
