@@ -3,7 +3,7 @@
 Paste or point to this at the start of every new chat. Update at the end of every phase. Newest first.
 
 ## Now
-- **Current phase:** 5 — Collaboration & messages. Code done + tested + committed; **awaiting Siddhant's browser check/acceptance** → tag `phase-5`. Phase 6 NOT started.
+- **Current phase:** 5 code done + tested + committed (not tagged). Siddhant will browser-test **Phase 5 and 6 together** after Phase 6 → then tag `phase-5` and `phase-6`. Next: wait for his "PHASE 6 OF 7" prompt (likely in a new chat); Phase 6 NOT started. Phase 5 browser checklist: Meera marks own task done → Priya sees it; Meera "Check impact" → "Raise a request about this" (date change pre-filled) → Priya Approvals "Review & apply" → schedule moves → Meera sees "applied to the schedule".
 - **Waiting on Siddhant:** (1) `GEMINI_DAILY_LIMIT=<RPD for gemini-3.5-flash-lite>` in source/.env.local (optional; enables "N of LIMIT left") → restart dev server; (2) `git push --follow-tags`.
 - **Migrate DB:** `cd source && npm run db:migrate` (migrations 0000–0009 applied). **Seed (rebuilds the demo wedding, wipes its changes):** `npm run seed:demo -- siddhant26bajpai@gmail.com siddhantbajpai2604@gmail.com` (runs with Bun). **Regenerate/patch types** after migrations (Supabase connector `generate_typescript_types`, project `mjqznigdentxsxcyndly`; types.ts was hand-patched for 0004–0009).
 - **Git:** repo at project root, branch `main`, private GitHub https://github.com/SiddhantBajpai26/bandhan-ai (tags `phase-2` = phases 0–2, `phase-3`, `phase-4`). Claude commits; Siddhant runs `git push --follow-tags` from his VS Code terminal (Claude's shell has no GitHub login; no brew/gh).
