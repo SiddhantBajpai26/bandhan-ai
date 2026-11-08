@@ -180,6 +180,19 @@ describe.skipIf(!liveEnabled)("AI (live Supabase, injected model)", () => {
       expect(bad).toMatchObject({ status: "unavailable" });
       expect(await draftPlannerRequest(h.admin, couple.client, coupleAuth, { intent: "anything at all", affects: ["rsvp"] }, f.call)).toMatchObject({ status: "unavailable" });
     });
+    it("when revising, the AI is given the couple's note and the request they sent back", async () => {
+      const { submitPlannerProposal, decidePlannerProposal } = await import("./plan.server");
+      const sent = await submitPlannerProposal(h.admin, await auth(planner), { title: "Dinner tasting", detail: "A dinner tasting before the headcount is locked.", affects: ["catering-count"] });
+      if (!sent.ok) throw new Error(sent.error);
+      await decidePlannerProposal(h.admin, coupleAuth, { id: sent.id, decision: "changes_requested", note: "Make it a lunch tasting for 12 people." });
+      const f = fakeModel({ ok: true, json: { title: "Lunch tasting for 12", rationale: "As you asked, a lunch tasting for 12 people, so both families can join before the headcount is locked." } });
+      const r = await draftPlannerRequest(h.admin, planner.client, await auth(planner), { intent: "", affects: ["catering-count"], reviseId: sent.id }, f.call);
+      expect(r).toMatchObject({ status: "ok", title: "Lunch tasting for 12" }); // "12" is the couple's own number, so allowed
+      expect(f.calls[0]).toMatchObject({ task: expect.stringMatching(/answers the couple's note/), data: { coupleAsked: "Make it a lunch tasting for 12 people.", previousRequest: { title: "Dinner tasting", version: 1 } } });
+      // Only for a request that was actually sent back.
+      await decidePlannerProposal(h.admin, coupleAuth, { id: sent.id, decision: "approved" });
+      expect(await draftPlannerRequest(h.admin, planner.client, await auth(planner), { intent: "", affects: ["catering-count"], reviseId: sent.id }, f.call)).toMatchObject({ status: "unavailable" });
+    });
     it("can read impact explanations (view-only) but still can't approve", async () => {
       const f = fakeModel({ ok: true, json: { explanation: "Confirming the photographer later only uses up some of that task's own buffer.", options: [] } });
       expect(await getImpactInsight(h.admin, planner.client, await auth(planner), { taskKey: "photographer", newDate: "2026-11-29" }, f.call)).toMatchObject({ status: "ok" });
@@ -217,7 +230,10 @@ describe.skipIf(!liveEnabled)("AI (live Supabase, injected model)", () => {
     const b = await getBriefing(h.admin, couple.client, coupleAuth);
     const i = await getImpactInsight(h.admin, couple.client, coupleAuth, { taskKey: "rsvp", newDate: "2027-01-20" });
     const pb = await getPlannerBriefing(h.admin, planner.client, await auth(planner));
-    const d = await draftPlannerRequest(h.admin, planner.client, await auth(planner), { intent: "caterer wants headcount 3 days later", affects: ["catering-count"] });
+    const { submitPlannerProposal, decidePlannerProposal } = await import("./plan.server");
+    const sent = await submitPlannerProposal(h.admin, await auth(planner), { title: "Second caterer tasting on 8 Dec", detail: "Lets both families finalise the Reception menu before headcount is locked.", affects: ["catering-count"] });
+    if (sent.ok) await decidePlannerProposal(h.admin, coupleAuth, { id: sent.id, decision: "changes_requested", note: "8 Dec clashes with Sangeet rehearsals; please make it a weekday lunch tasting instead." });
+    const d = sent.ok ? await draftPlannerRequest(h.admin, planner.client, await auth(planner), { intent: "", affects: ["catering-count"], reviseId: sent.id }) : null;
     if (process.env["AI_OUT"]) (await import("node:fs")).writeFileSync(process.env["AI_OUT"], JSON.stringify({ briefing: b, impact: i, plannerBriefing: pb, draft: d }, null, 1));
     expect(b.status === "ok" || (b.status === "unavailable" && b.reason === "rate_limited")).toBe(true);
     expect(i.status === "ok" || (i.status === "unavailable" && i.reason === "rate_limited")).toBe(true);

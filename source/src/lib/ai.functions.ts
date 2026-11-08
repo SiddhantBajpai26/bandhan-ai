@@ -41,7 +41,7 @@ export const getPlannerBriefing = createServerFn({ method: "POST" })
 
 /** Planner asks Gemini to draft a request. Returns text only; the planner edits and sends it herself. */
 export const draftPlannerRequest = createServerFn({ method: "POST" })
-  .validator((d: unknown) => z.object({ intent: z.string().max(300), affects: z.array(z.string().max(64)).max(20) }).parse(d))
+  .validator((d: unknown) => z.object({ intent: z.string().max(300), affects: z.array(z.string().max(64)).max(20), reviseId: z.string().uuid().optional() }).parse(d))
   .handler(async ({ data }) => {
     const { db, admin, auth, ai } = await ctx();
     return ai.draftPlannerRequest(admin, db, auth, data);

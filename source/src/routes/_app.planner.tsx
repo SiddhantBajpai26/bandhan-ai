@@ -72,9 +72,10 @@ function Planner() {
   // Gemini turns her rough one-liner into a clear request. It only fills the form; she reviews and sends.
   const draft = async () => {
     setError("");
-    if (!title.trim() || !affects.length) return setError("Write a rough one-line idea and tick what it affects, then draft with AI.");
+    if ((!revising && !title.trim()) || !affects.length) return setError("Write a rough one-line idea and tick what it affects, then draft with AI.");
     setDrafting(true);
-    const r = await draftPlannerRequest({ data: { intent: title, affects } });
+    // When revising, the AI reads the couple's note and the request they sent back.
+    const r = await draftPlannerRequest({ data: { intent: title, affects, ...(revising ? { reviseId: revising.id } : {}) } });
     setDrafting(false);
     void queryClient.invalidateQueries({ queryKey: ["ai-usage"] });
     if (r.status !== "ok") return setError(r.reason === "rate_limited" ? "AI drafting is unavailable right now (free-tier limit reached). You can still write the request yourself." : "AI drafting is unavailable right now. You can still write the request yourself.");
@@ -157,10 +158,10 @@ function Planner() {
           <div><Label htmlFor="proposal-title">One-line description</Label><Input id="proposal-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="What would you like to change?" className="mt-2 bg-card" required maxLength={160} /></div>
           <div><Label htmlFor="proposal-rationale">Rationale</Label><Textarea id="proposal-rationale" value={detail} onChange={(e) => setDetail(e.target.value)} placeholder="Why is this change needed?" className="mt-2 bg-card" required maxLength={1500} /></div>
           <fieldset><legend className="text-sm font-medium">What it affects</legend><div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{plan.tasks.filter((t) => t.baseStatus !== "done").map((t) => <label key={t.id} className="flex items-start gap-2 text-sm"><input type="checkbox" checked={affects.includes(t.id)} onChange={(e) => setAffects((ids) => e.target.checked ? [...ids, t.id] : ids.filter((id) => id !== t.id))} className="mt-1 accent-primary" />{t.title}</label>)}</div></fieldset>
-          {drafted && <p className="text-xs text-muted-foreground"><Sparkles className="mr-1 inline h-3.5 w-3.5 text-gold" />Drafted by Bandhan AI. Review and edit before sending. Nothing is sent until you click Send.</p>}
+          {drafted && <p className="text-xs text-muted-foreground"><Sparkles className="mr-1 inline h-3.5 w-3.5 text-gold" />{revising ? "Revised by Bandhan AI to answer the couple's note." : "Drafted by Bandhan AI."} Review and edit before sending. Nothing is sent until you click Send.</p>}
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="outline" disabled={drafting} onClick={draft}>{drafting ? <Loader2 className="animate-spin" /> : <Sparkles />}Draft with AI</Button>
+            <Button type="button" variant="outline" disabled={drafting} onClick={draft}>{drafting ? <Loader2 className="animate-spin" /> : <Sparkles />}{revising ? "Revise with AI" : "Draft with AI"}</Button>
             <Button type="submit" disabled={sending}>{sending ? <Loader2 className="animate-spin" /> : <Send />}{revising ? "Resend for approval" : "Send for approval"}</Button>
           </div>
         </form>
