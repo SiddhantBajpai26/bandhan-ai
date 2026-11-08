@@ -11,7 +11,7 @@ import { AiLabel, PageHeader, Panel, StatusBadge } from "@/components/wedflow/st
 import { AiUsage } from "@/components/wedflow/AiUsage";
 import { draftPlannerRequest, getPlannerBriefing } from "@/lib/ai.functions";
 import { toggleTaskDone, useDemo, usePlan, useSchedule } from "@/data/store";
-import { submitPlannerProposal } from "@/lib/plan.functions";
+import { revisePlannerProposal, submitPlannerProposal } from "@/lib/plan.functions";
 import { vendorById, vendors } from "@/data/wedding";
 import { daysFromToday, fmtDate, inr } from "@/lib/format";
 import { appHead } from "@/lib/meta";
@@ -20,7 +20,8 @@ import { toast } from "sonner";
 export const Route = createFileRoute("/_app/planner")({
   ssr: false,
   // Arriving from a change preview pre-fills the request: /planner?task=rsvp&date=2027-01-20#requests
-  validateSearch: z.object({ task: z.string().max(64).optional(), date: z.string().max(10).optional() }),
+  // ?revise=<id> opens a request the couple sent back, ready to edit and resend.
+  validateSearch: z.object({ task: z.string().max(64).optional(), date: z.string().max(10).optional(), revise: z.string().max(64).optional() }),
   head: appHead("Planner workspace", "Meera's operational workspace for Priya and Rahul: owned tasks, approval requests, wedding graph and vendors."),
   component: Planner,
 });
@@ -38,7 +39,9 @@ function Planner() {
   const [drafted, setDrafted] = useState(false);
   const mine = schedule.filter((t) => t.ownerId === (demo.personId || "meera") && t.baseStatus !== "done");
   const queryClient = useQueryClient();
-  const { task: prefillTask, date: prefillDate } = Route.useSearch();
+  const { task: prefillTask, date: prefillDate, revise: reviseId } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const revising = plan.proposals.find((p) => p.id === reviseId && p.status === "changes_requested");
 
   // AI briefing loads after the page; her task list above never waits for it.
   const loadBriefing = async (force: boolean) => {
@@ -49,6 +52,15 @@ function Planner() {
   const briefingKey = ["planner-briefing", wedding.id, plan.scheduleVersion];
   const briefing = useQuery({ queryKey: briefingKey, queryFn: () => loadBriefing(false), staleTime: Infinity });
   const retryBriefing = async () => queryClient.setQueryData(briefingKey, await loadBriefing(true));
+
+  useEffect(() => {
+    if (!revising) return;
+    setTitle(revising.title);
+    setDetail(revising.detail);
+    setAffects(revising.affects);
+    setDrafted(false);
+    document.getElementById("requests")?.scrollIntoView({ behavior: "smooth" });
+  }, [revising?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const t = plan.tasks.find((x) => x.id === prefillTask);
@@ -82,12 +94,15 @@ function Planner() {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSending(true);
-    const r = await submitPlannerProposal({ data: { title, detail, affects } });
+    const r = revising
+      ? await revisePlannerProposal({ data: { id: revising.id, title, detail, affects } })
+      : await submitPlannerProposal({ data: { title, detail, affects } });
     setSending(false);
     if (!r.ok) { setError(r.error); return; }
+    if (revising) void navigate({ search: {}, hash: "requests" });
     await router.invalidate();
     setTitle(""); setDetail(""); setAffects([]); setError(""); setDrafted(false);
-    toast.success(`Sent to ${wedding.coupleNames} for approval`);
+    toast.success(revising ? `Revised request sent back to ${wedding.coupleNames}` : `Sent to ${wedding.coupleNames} for approval`);
   };
   return (
     <div className="space-y-8">
@@ -131,6 +146,13 @@ function Planner() {
       <section id="requests" className="scroll-mt-24 border-t pt-7">
         <h2 className="text-xl font-semibold">Raise an approval request</h2>
         <p className="mt-1 text-sm text-muted-foreground">Sent to {wedding.coupleNames} for approval. Their decision comes before any plan changes.</p>
+        {revising && (
+          <div className="mt-4 rounded-xl border border-gold/40 bg-gold/5 p-4 text-sm">
+            <p className="font-semibold">Revising “{revising.title}”</p>
+            {revising.note && <p className="mt-1"><span className="text-muted-foreground">{wedding.coupleNames} asked:</span> {revising.note}</p>}
+            <button type="button" className="mt-2 text-xs font-medium text-primary hover:underline" onClick={() => { setTitle(""); setDetail(""); setAffects([]); void navigate({ search: {}, hash: "requests" }); }}>Cancel revising</button>
+          </div>
+        )}
         <form onSubmit={submit} className="mt-5 space-y-4">
           <div><Label htmlFor="proposal-title">One-line description</Label><Input id="proposal-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="What would you like to change?" className="mt-2 bg-card" required maxLength={160} /></div>
           <div><Label htmlFor="proposal-rationale">Rationale</Label><Textarea id="proposal-rationale" value={detail} onChange={(e) => setDetail(e.target.value)} placeholder="Why is this change needed?" className="mt-2 bg-card" required maxLength={1500} /></div>
@@ -139,11 +161,11 @@ function Planner() {
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           <div className="flex flex-wrap gap-2">
             <Button type="button" variant="outline" disabled={drafting} onClick={draft}>{drafting ? <Loader2 className="animate-spin" /> : <Sparkles />}Draft with AI</Button>
-            <Button type="submit" disabled={sending}>{sending ? <Loader2 className="animate-spin" /> : <Send />}Send for approval</Button>
+            <Button type="submit" disabled={sending}>{sending ? <Loader2 className="animate-spin" /> : <Send />}{revising ? "Resend for approval" : "Send for approval"}</Button>
           </div>
         </form>
         <h3 className="mb-3 mt-7 text-base font-semibold">Already sent</h3>
-        <div className="divide-y border-y">{history.length === 0 && <p className="py-4 text-sm text-muted-foreground">Nothing sent yet.</p>}{history.map((p) => <article key={p.id} className="py-4"><div className="grid grid-cols-[minmax(0,1fr)_auto] gap-3"><h4 className="min-w-0 font-semibold">{p.title}</h4><span className="text-xs font-medium text-primary">{statusLabel[p.status]}</span></div><p className="mt-1 text-sm text-muted-foreground">{p.detail}</p><p className="mt-2 text-xs text-muted-foreground">Sent {fmtDate(p.submitted)} · Affects: {p.affects.map((id) => plan.tasks.find((t) => t.id === id)?.title ?? id).join(", ")}</p></article>)}</div>
+        <div className="divide-y border-y">{history.length === 0 && <p className="py-4 text-sm text-muted-foreground">Nothing sent yet.</p>}{history.map((p) => <article key={p.id} className="py-4"><div className="grid grid-cols-[minmax(0,1fr)_auto] gap-3"><h4 className="min-w-0 font-semibold">{p.title}</h4><span className="text-xs font-medium text-primary">{statusLabel[p.status]}{p.revision > 1 ? ` · v${p.revision}` : ""}</span></div><p className="mt-1 text-sm text-muted-foreground">{p.detail}</p>{p.status === "changes_requested" && <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-gold/40 bg-gold/5 p-2 text-sm"><span className="flex-1"><b>Couple asked:</b> {p.note ?? "Please revise."}</span><Button type="button" size="sm" variant="outline" onClick={() => void navigate({ search: { revise: p.id }, hash: "requests" })}>Revise and resend</Button></div>}<p className="mt-2 text-xs text-muted-foreground">Sent {fmtDate(p.submitted)} · Affects: {p.affects.map((id) => plan.tasks.find((t) => t.id === id)?.title ?? id).join(", ")}</p></article>)}</div>
       </section>
       <section className="border-t pt-7">
         <div className="flex items-center gap-2"><Network className="h-5 w-5 text-gold" /><h2 className="text-xl font-semibold">Wedding graph</h2></div>

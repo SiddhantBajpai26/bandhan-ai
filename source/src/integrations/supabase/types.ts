@@ -320,6 +320,8 @@ export type Database = {
       }
       planner_proposals: {
         Row: {
+          decision_note: string | null
+          revision: number
           affects: string[]
           created_at: string
           decided_at: string | null
@@ -336,6 +338,8 @@ export type Database = {
           wedding_id: string
         }
         Insert: {
+          decision_note?: string | null
+          revision?: number
           affects: string[]
           created_at?: string
           decided_at?: string | null
@@ -352,6 +356,8 @@ export type Database = {
           wedding_id: string
         }
         Update: {
+          decision_note?: string | null
+          revision?: number
           affects?: string[]
           created_at?: string
           decided_at?: string | null

@@ -74,3 +74,11 @@ export const decidePlannerProposal = createServerFn({ method: "POST" })
     const { admin, auth, plan } = await ctx();
     return plan.decidePlannerProposal(admin, auth, data);
   });
+
+/** Planner revises a request the couple sent back; it returns to them as pending. */
+export const revisePlannerProposal = createServerFn({ method: "POST" })
+  .validator((data: unknown) => data)
+  .handler(async ({ data }) => {
+    const { admin, auth, plan } = await ctx();
+    return plan.revisePlannerProposal(admin, auth, data);
+  });

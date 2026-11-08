@@ -64,6 +64,13 @@
       "when": 1794110000000,
       "tag": "0008_planner_proposals",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1794120000000,
+      "tag": "0009_proposal_revisions",
+      "breakpoints": true
     }
   ]
 }

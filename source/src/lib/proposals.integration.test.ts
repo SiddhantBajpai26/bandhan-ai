@@ -4,7 +4,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { fixtureWedding, liveEnabled, liveHarness, type Session } from "@/test/live";
 import { loadAuthContext } from "./auth.server";
-import { decidePlannerProposal, loadPlan, submitPlannerProposal } from "./plan.server";
+import { decidePlannerProposal, loadPlan, revisePlannerProposal, submitPlannerProposal } from "./plan.server";
 
 describe.skipIf(!liveEnabled)("planner requests ↔ couple decisions (live Supabase)", () => {
   const h = liveHarness("prop");
@@ -53,17 +53,36 @@ describe.skipIf(!liveEnabled)("planner requests ↔ couple decisions (live Supab
     expect(direct.data ?? []).toEqual([]);
   });
 
+  it("request change → the planner sees the note, revises and resends → the couple sees version 2", async () => {
+    expect(await decidePlannerProposal(h.admin, await auth(couple), { id, decision: "changes_requested" })).toMatchObject({ ok: false, error: expect.stringMatching(/what to change/) });
+    expect(await decidePlannerProposal(h.admin, await auth(couple), { id, decision: "changes_requested", note: "Make it a lunch tasting, not dinner." })).toMatchObject({ ok: true });
+    const forPlanner = (await loadPlan(planner.client, w)).proposals.find((p) => p.id === id);
+    expect(forPlanner).toMatchObject({ status: "changes_requested", note: "Make it a lunch tasting, not dinner.", revision: 1 });
+
+    expect(await revisePlannerProposal(h.admin, await auth(couple), { id, title: "x", detail: "y", affects: ["catering-count"] })).toMatchObject({ ok: false });
+    const r = await revisePlannerProposal(h.admin, await auth(planner), { id, title: "Second caterer tasting (lunch)", detail: "A lunch tasting so both families can join before the headcount is locked.", affects: ["catering-count"] });
+    expect(r).toEqual({ ok: true, revision: 2 });
+
+    const forCouple = (await loadPlan(couple.client, w)).proposals.find((p) => p.id === id);
+    expect(forCouple).toMatchObject({ status: "pending", revision: 2, title: "Second caterer tasting (lunch)", note: "Make it a lunch tasting, not dinner.", decidedAt: null });
+    // Can't revise again until the couple sends it back again.
+    expect(await revisePlannerProposal(h.admin, await auth(planner), { id, title: "again", detail: "again and again", affects: ["catering-count"] })).toMatchObject({ ok: false });
+    const { data } = await h.admin.from("audit_events").select("action").eq("wedding_id", w).eq("entity_type", "proposal").order("created_at");
+    expect(data?.map((a) => a.action).slice(-2)).toEqual(["proposal_changes_requested", "proposal_revised"]);
+  });
+
   describe("over HTTP", () => {
     let up = false;
     beforeAll(async () => { up = await h.appUp(); });
     it("both accounts' Approvals pages render the same request and its latest status", async ({ skip }) => {
       if (!up) skip();
-      await decidePlannerProposal(h.admin, await auth(couple), { id, decision: "changes_requested" });
+      await decidePlannerProposal(h.admin, await auth(couple), { id, decision: "changes_requested", note: "Please move it to a weekend." });
       for (const s of [couple, planner]) {
         const html = await (await h.get("/approvals", s.cookie)).text();
         expect(html).toContain("Second caterer tasting");
-        expect(html).toContain("Changes requested");
+        expect(html).toContain("Please move it to a weekend.");
       }
+      expect(await (await h.get("/approvals", planner.cookie)).text()).toContain("Revise and resend");
     });
   });
 });

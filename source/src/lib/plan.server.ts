@@ -43,7 +43,7 @@ export interface PlanData {
 }
 
 export type ProposalStatus = "pending" | "approved" | "rejected" | "changes_requested";
-export interface ProposalRecord { id: string; title: string; detail: string; affects: string[]; proposedBy: string; proposerName: string; submitted: string; status: ProposalStatus; decidedAt: string | null }
+export interface ProposalRecord { id: string; title: string; detail: string; affects: string[]; proposedBy: string; proposerName: string; submitted: string; status: ProposalStatus; decidedAt: string | null; note: string | null; revision: number }
 
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).map((w) => w[0]).join("").slice(0, 2).toUpperCase() || "?";
 
@@ -115,7 +115,7 @@ export async function loadPlan(db: Db, weddingId: string): Promise<PlanData> {
     isDemoWedding: row.seed_key === demoWedding.id,
     proposals: (props.data ?? []).map((p) => ({
       id: p.id, title: p.title, detail: p.detail, affects: p.affects, proposedBy: p.proposer_key, proposerName: p.proposer_name,
-      submitted: p.submitted_on, status: p.status as ProposalStatus, decidedAt: p.decided_at,
+      submitted: p.submitted_on, status: p.status as ProposalStatus, decidedAt: p.decided_at, note: p.decision_note, revision: p.revision,
     })),
   };
 }
@@ -146,20 +146,50 @@ export async function submitPlannerProposal(admin: Db, auth: AuthContext | null,
   return { ok: true, id: data.id };
 }
 
-export const proposalDecisionSchema = z.object({ id: z.string().uuid(), decision: z.enum(["pending", "approved", "rejected", "changes_requested"]) });
+export const proposalDecisionSchema = z.object({
+  id: z.string().uuid(),
+  decision: z.enum(["pending", "approved", "rejected", "changes_requested"]),
+  note: z.string().trim().max(500).optional(),
+}).refine((d) => d.decision !== "changes_requested" || !!d.note, { message: "Tell the planner what to change." });
 
 /** Couple-only: approve / reject / request changes, or undo back to pending. Records the decision (no plan edits). */
 export async function decidePlannerProposal(admin: Db, auth: AuthContext | null, raw: unknown): Promise<Result> {
   if (!isCouple(auth) || !auth?.membership) return fail("Only the couple can decide on requests.");
   const p = proposalDecisionSchema.safeParse(raw);
-  if (!p.success) return fail("Invalid decision.");
+  if (!p.success) return fail(p.error.issues[0]?.message ?? "Invalid decision.");
   const pending = p.data.decision === "pending";
   const { data } = await admin.from("planner_proposals").update({
     status: p.data.decision, decided_by: pending ? null : auth.userId, decided_at: pending ? null : new Date().toISOString(), updated_at: new Date().toISOString(),
+    // Undo keeps the earlier note for context; a new decision replaces it.
+    ...(pending ? {} : { decision_note: p.data.note || null }),
   }).eq("id", p.data.id).eq("wedding_id", auth.membership.weddingId).select("id");
   if (!data?.length) return fail("That request isn't part of your wedding.");
-  await admin.from("audit_events").insert({ wedding_id: auth.membership.weddingId, actor_id: auth.userId, action: pending ? "proposal_undone" : `proposal_${p.data.decision}`, entity_type: "proposal", entity_key: p.data.id.slice(0, 64), details: {} });
+  await admin.from("audit_events").insert({ wedding_id: auth.membership.weddingId, actor_id: auth.userId, action: pending ? "proposal_undone" : `proposal_${p.data.decision}`, entity_type: "proposal", entity_key: p.data.id.slice(0, 64), details: p.data.note ? { note: p.data.note } : {} });
   return { ok: true };
+}
+
+export const reviseSchema = proposalSchema.extend({ id: z.string().uuid() });
+
+/** Planner-only: answer "changes requested" by revising the request; it goes back to the couple as pending. */
+export async function revisePlannerProposal(admin: Db, auth: AuthContext | null, raw: unknown): Promise<Result<{ revision: number }>> {
+  if (auth?.membership?.role !== "Planner") return fail("Only the planner can revise a request.");
+  const p = reviseSchema.safeParse(raw);
+  if (!p.success) return fail(p.error.issues[0]?.message ?? "Check your request.");
+  const weddingId = auth.membership.weddingId;
+  const { data: current } = await admin.from("planner_proposals").select("status, revision").eq("id", p.data.id).eq("wedding_id", weddingId).maybeSingle();
+  if (!current) return fail("That request isn't part of your wedding.");
+  if (current.status !== "changes_requested") return fail("Only requests the couple sent back for changes can be revised.");
+  const affects = [...new Set(p.data.affects)];
+  const { data: known } = await admin.from("tasks").select("key").eq("wedding_id", weddingId).in("key", affects);
+  if ((known?.length ?? 0) !== affects.length) return fail("Choose tasks from this wedding's plan.");
+  // Status guard in the update itself, so a revise racing a couple's decision can't overwrite it.
+  const { data } = await admin.from("planner_proposals").update({
+    title: p.data.title, detail: p.data.detail, affects, status: "pending", revision: current.revision + 1,
+    decided_by: null, decided_at: null, submitted_on: new Date().toISOString().slice(0, 10), updated_at: new Date().toISOString(),
+  }).eq("id", p.data.id).eq("wedding_id", weddingId).eq("status", "changes_requested").select("revision");
+  if (!data?.length) return fail("The couple changed this request while you were editing. Refresh and try again.");
+  await admin.from("audit_events").insert({ wedding_id: weddingId, actor_id: auth.userId, action: "proposal_revised", entity_type: "proposal", entity_key: p.data.id.slice(0, 64), details: { revision: current.revision + 1, title: p.data.title } });
+  return { ok: true, revision: current.revision + 1 };
 }
 
 // ---------- Changing a task's date: preview (read-only) and approve (transactional) ----------
