@@ -35,7 +35,7 @@ export interface PlanData {
   /** Bumped by every approved change; an approval must name the version it previewed. */
   scheduleVersion: number;
   /** The most recent approved change (hidden from Family, like the rest of the history). */
-  lastChange: { taskKey: string; taskTitle: string; optionTitle: string | null; approvedAt: string } | null;
+  lastChange: { version: number; taskKey: string; taskTitle: string; optionTitle: string | null; approvedAt: string } | null;
   /** The seeded Priya & Rahul demo wedding (its scripted printing-delay story may be shown). */
   isDemoWedding: boolean;
 }
@@ -51,7 +51,7 @@ export async function loadPlan(db: Db, weddingId: string): Promise<PlanData> {
     db.from("dependencies").select("*").eq("wedding_id", weddingId),
     db.from("wedding_memberships").select("role, display_name, relation, person_key, invited_email").eq("wedding_id", weddingId).order("created_at"),
     db.from("plan_generations").select("status").eq("wedding_id", weddingId).eq("status", "draft").limit(1),
-    db.from("audit_events").select("entity_key, details, created_at").eq("wedding_id", weddingId).eq("action", "schedule_change_approved").order("created_at", { ascending: false }).limit(1),
+    db.from("audit_events").select("entity_key, details, created_at, schedule_version").eq("wedding_id", weddingId).eq("action", "schedule_change_approved").order("created_at", { ascending: false }).limit(1),
   ]);
   const err = w.error ?? ev.error ?? tk.error ?? dp.error ?? mem.error ?? gen.error ?? audit.error;
   if (err || !w.data) throw new Error("Could not load your wedding. Please try again.");
@@ -99,6 +99,7 @@ export async function loadPlan(db: Db, weddingId: string): Promise<PlanData> {
     scheduleVersion: row.schedule_version,
     lastChange: audit.data?.[0]
       ? {
+          version: audit.data[0].schedule_version ?? 0,
           taskKey: audit.data[0].entity_key,
           taskTitle: String((audit.data[0].details as { taskTitle?: string }).taskTitle ?? audit.data[0].entity_key),
           optionTitle: ((audit.data[0].details as { optionTitle?: string | null }).optionTitle ?? null),

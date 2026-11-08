@@ -252,6 +252,72 @@ export type Database = {
           },
         ]
       }
+      message_drafts: {
+        Row: {
+          approved_at: string | null
+          approved_by: string | null
+          body: string
+          change_version: number
+          channel: string
+          created_at: string
+          delivery_status: string
+          edited: boolean
+          id: string
+          recipient_email: string | null
+          recipient_key: string
+          recipient_kind: string
+          recipient_name: string
+          recipient_role: string
+          source: string
+          status: string
+          subject: string
+          updated_at: string
+          wedding_id: string
+        }
+        Insert: {
+          approved_at?: string | null
+          approved_by?: string | null
+          body: string
+          change_version: number
+          channel?: string
+          created_at?: string
+          delivery_status?: string
+          edited?: boolean
+          id?: string
+          recipient_email?: string | null
+          recipient_key: string
+          recipient_kind: string
+          recipient_name: string
+          recipient_role?: string
+          source: string
+          status?: string
+          subject: string
+          updated_at?: string
+          wedding_id: string
+        }
+        Update: {
+          approved_at?: string | null
+          approved_by?: string | null
+          body?: string
+          change_version?: number
+          channel?: string
+          created_at?: string
+          delivery_status?: string
+          edited?: boolean
+          id?: string
+          recipient_email?: string | null
+          recipient_key?: string
+          recipient_kind?: string
+          recipient_name?: string
+          recipient_role?: string
+          source?: string
+          status?: string
+          subject?: string
+          updated_at?: string
+          wedding_id?: string
+        }
+        Relationships: []
+      }
       plan_generations: {
         Row: {
           activated_at: string | null

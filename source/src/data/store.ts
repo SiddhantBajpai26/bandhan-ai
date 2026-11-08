@@ -16,8 +16,6 @@ export interface DemoState {
   accounts: DemoAccount[];
   sentProposals: PlannerProposal[];
   role: "Couple" | "Family" | "Planner";
-  messageSent: boolean;
-  messageBody: string | null;
   planDecisions: Record<string, "accepted" | "rejected">;
   approvals: Record<string, ApprovalDecision>;
   completed: string[];
@@ -32,8 +30,6 @@ const initial: DemoState = {
   accounts: demoAccounts,
   sentProposals: [],
   role: "Couple",
-  messageSent: false,
-  messageBody: null,
   planDecisions: {},
   approvals: {},
   completed: [],

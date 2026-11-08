@@ -97,8 +97,7 @@ function Replan() {
     }
     toast.success("Timeline updated", { description: "Every screen now shows the new dates." });
     await router.invalidate();
-    if (change.demoStory) navigate({ to: "/message/$id", params: { id: printingDelay.messageId } });
-    else navigate({ to: "/dashboard" });
+    navigate({ to: "/message/$id", params: { id: String(r.scheduleVersion) } });
   };
   const dismiss = () => {
     toast("Change dismissed", { description: "Nothing was changed on your timeline." });

@@ -120,9 +120,9 @@ function Dashboard() {
           <CheckCircle2 className="h-7 w-7 shrink-0 text-ontrack" />
           <div className="flex-1">
             <p className="font-serif text-xl font-semibold">Timeline updated: {lastChange?.optionTitle ?? `new date for ${lastChange?.taskTitle}`}</p>
-            <p className="text-sm text-foreground/80">No conflicts remain.{isDemoWedding && lastChange?.taskKey === printingDelay.taskId && (demo.messageSent ? " Vendor follow-up sent to Kalamkari Press." : " Vendor follow-up is drafted and waiting for your approval.")}</p>
+            <p className="text-sm text-foreground/80">No conflicts remain. Follow-ups for the people affected are drafted and need your approval before anything goes out.</p>
           </div>
-          {isDemoWedding && lastChange?.taskKey === printingDelay.taskId && !demo.messageSent && <Button asChild className="rounded-full"><Link to="/message/$id" params={{ id: printingDelay.messageId }}>Review message</Link></Button>}
+          {lastChange && <Button asChild className="rounded-full"><Link to="/message/$id" params={{ id: String(lastChange.version) }}>Review follow-ups</Link></Button>}
         </div>
       ) : (
         <Panel className="flex flex-col gap-4 border-dashed md:flex-row md:items-center">
@@ -188,7 +188,6 @@ function Dashboard() {
 function BriefingLink({ to, children, className = "" }: { to: string; children: React.ReactNode; className?: string }) {
   const cls = `flex items-center gap-3 rounded-xl transition hover:bg-muted/60 ${className || "p-2 -mx-2"}`;
   if (to === "replan") return <Link to="/replan/$id" params={{ id: "printing-delay" }} className={cls}>{children}</Link>;
-  if (to === "message") return <Link to="/message/$id" params={{ id: "printer-followup" }} className={cls}>{children}</Link>;
   if (to === "guests") return <Link to="/guests" className={cls}>{children}</Link>;
   if (to === "approvals") return <Link to="/approvals" className={cls}>{children}</Link>;
   return <Link to="/tasks/$id" params={{ id: to }} className={cls}>{children}</Link>;

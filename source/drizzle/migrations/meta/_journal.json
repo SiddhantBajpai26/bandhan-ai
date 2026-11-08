@@ -50,6 +50,13 @@
       "when": 1794090000000,
       "tag": "0006_ai_usage_planner",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1794100000000,
+      "tag": "0007_message_drafts",
+      "breakpoints": true
     }
   ]
 }
