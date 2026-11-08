@@ -5,7 +5,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { fixtureWedding, liveEnabled, liveHarness, type Session } from "@/test/live";
 import type { AuthContext } from "./access";
-import { callGemini, ensurePlanReasons, getBriefing, getImpactInsight, type ModelCall } from "./ai.server";
+import { callGemini, draftPlannerRequest, ensurePlanReasons, getAiUsage, getBriefing, getImpactInsight, getPlannerBriefing, type ModelCall } from "./ai.server";
 import { loadAuthContext } from "./auth.server";
 import { approveTaskChange, createWeddingFromOnboarding, loadPlan, loadReview, activatePlan, previewTaskChange } from "./plan.server";
 
@@ -148,6 +148,54 @@ describe.skipIf(!liveEnabled)("AI (live Supabase, injected model)", () => {
     });
   });
 
+  describe("planner (Meera)", () => {
+    it("gets a planner briefing whose tags are checked against the real tasks", async () => {
+      const f = fakeModel({ ok: true, json: {
+        summary: "The plan is mostly on track; the caterer chain is the one to watch this month.",
+        items: [
+          { taskKey: "catering-count", kind: "your_task", text: "Your headcount task is next; line up the caterer's form now." },
+          { taskKey: "rsvp", kind: "your_task", text: "Mislabelled: RSVP belongs to the family, not the planner." },
+          { taskKey: "decor-contract", kind: "vendor_followup", text: "Chase the décor vendor for the signed contract this week." },
+        ],
+      } });
+      const r = await getPlannerBriefing(h.admin, planner.client, await auth(planner), { call: f.call });
+      if (r.status !== "ok") throw new Error(r.reason);
+      expect(r.items.map((i) => [i.taskKey, i.kind])).toEqual([["catering-count", "your_task"], ["decor-contract", "vendor_followup"]]);
+      expect(f.calls[0]?.data).toMatchObject({ tasks: expect.arrayContaining([expect.objectContaining({ key: "catering-count", isPlannerTask: true })]) });
+    });
+    it("falls back honestly when the model fails, and isn't served to the couple or family", async () => {
+      await h.admin.from("ai_outputs").delete().eq("wedding_id", w).eq("kind", "planner_briefing");
+      expect(await getPlannerBriefing(h.admin, planner.client, await auth(planner), { call: fakeModel({ ok: false, error: "rate_limited" }).call })).toEqual({ status: "unavailable", reason: "rate_limited" });
+      const never = fakeModel({ ok: true, json: {} });
+      expect(await getPlannerBriefing(h.admin, couple.client, coupleAuth, { call: never.call })).toMatchObject({ status: "unavailable" });
+      expect(await getPlannerBriefing(h.admin, family.client, await auth(family), { call: never.call })).toMatchObject({ status: "unavailable" });
+      expect(never.calls).toHaveLength(0);
+    });
+    it("drafts a request from her rough idea: text only, grounded, nothing sent", async () => {
+      const f = fakeModel({ ok: true, json: { title: "Move the catering headcount deadline", rationale: "RSVPs are closing later than planned, so the caterer needs a little more time for the final count." } });
+      const r = await draftPlannerRequest(h.admin, planner.client, await auth(planner), { intent: "need more time for headcount", affects: ["catering-count"] }, f.call);
+      expect(r).toMatchObject({ status: "ok", title: "Move the catering headcount deadline" });
+      expect(f.calls[0]?.data).toMatchObject({ plannerIntent: "need more time for headcount" }); // her text goes in as data
+      const bad = await draftPlannerRequest(h.admin, planner.client, await auth(planner), { intent: "x", affects: ["catering-count"] }, f.call);
+      expect(bad).toMatchObject({ status: "unavailable" });
+      expect(await draftPlannerRequest(h.admin, couple.client, coupleAuth, { intent: "anything at all", affects: ["rsvp"] }, f.call)).toMatchObject({ status: "unavailable" });
+    });
+    it("can read impact explanations (view-only) but still can't approve", async () => {
+      const f = fakeModel({ ok: true, json: { explanation: "Confirming the photographer later only uses up some of that task's own buffer.", options: [] } });
+      expect(await getImpactInsight(h.admin, planner.client, await auth(planner), { taskKey: "photographer", newDate: "2026-11-29" }, f.call)).toMatchObject({ status: "ok" });
+      expect(await approveTaskChange(h.admin, planner.client, await auth(planner), { taskKey: "photographer", newDate: "2026-11-29", optionId: null, expectedVersion: (await loadPlan(planner.client, w)).scheduleVersion })).toMatchObject({ ok: false });
+    });
+  });
+
+  it("counts every real model call for the free-tier usage line (couple and planner see it, family doesn't)", async () => {
+    const before = (await getAiUsage(h.admin, coupleAuth))!.usedToday;
+    await draftPlannerRequest(h.admin, planner.client, await auth(planner), { intent: "count this call please", affects: ["catering-count"] }, fakeModel({ ok: false, error: "timeout" }).call);
+    const after = await getAiUsage(h.admin, await auth(planner));
+    expect(after?.usedToday).toBe(before + 1);
+    expect(after?.resetsAt).toMatch(/T0[78]:00:00/); // midnight Pacific
+    expect(await getAiUsage(h.admin, await auth(family))).toBeNull();
+  });
+
   it("the real Gemini client turns a bad key into 'unavailable' instead of throwing", async () => {
     const saved = process.env["GEMINI_API_KEY"];
     process.env["GEMINI_API_KEY"] = "invalid-key-for-test";
@@ -168,8 +216,11 @@ describe.skipIf(!liveEnabled)("AI (live Supabase, injected model)", () => {
     await h.admin.from("ai_outputs").delete().eq("wedding_id", w);
     const b = await getBriefing(h.admin, couple.client, coupleAuth);
     const i = await getImpactInsight(h.admin, couple.client, coupleAuth, { taskKey: "rsvp", newDate: "2027-01-20" });
-    if (process.env["AI_OUT"]) (await import("node:fs")).writeFileSync(process.env["AI_OUT"], JSON.stringify({ briefing: b, impact: i }, null, 1));
+    const pb = await getPlannerBriefing(h.admin, planner.client, await auth(planner));
+    const d = await draftPlannerRequest(h.admin, planner.client, await auth(planner), { intent: "caterer wants headcount 3 days later", affects: ["catering-count"] });
+    if (process.env["AI_OUT"]) (await import("node:fs")).writeFileSync(process.env["AI_OUT"], JSON.stringify({ briefing: b, impact: i, plannerBriefing: pb, draft: d }, null, 1));
     expect(b.status === "ok" || (b.status === "unavailable" && b.reason === "rate_limited")).toBe(true);
     expect(i.status === "ok" || (i.status === "unavailable" && i.reason === "rate_limited")).toBe(true);
+    expect(pb.status === "ok" || (pb.status === "unavailable" && pb.reason === "rate_limited")).toBe(true);
   }, 60_000);
 });

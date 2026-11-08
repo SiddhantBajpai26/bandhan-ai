@@ -125,3 +125,45 @@ export function validateReasons(raw: unknown, edgeKeys: Set<string>): Record<str
       .filter(([k, r]) => edgeKeys.has(k) && r.length >= 10 && r.length <= 200 && !/\d/.test(r)),
   );
 }
+
+// ---------- Planner briefing ----------
+export const PLANNER_ITEM_KINDS = ["your_task", "raise_with_couple", "vendor_followup"] as const;
+export type PlannerItemKind = (typeof PLANNER_ITEM_KINDS)[number];
+export interface PlannerItem { taskKey: string; kind: PlannerItemKind; text: string }
+export const plannerBriefingSchema = z.object({
+  summary: z.string(),
+  items: z.array(z.object({ taskKey: z.string(), kind: z.string(), text: z.string() })).max(6),
+});
+
+/** "Your task" must really be the planner's; "vendor follow-up" must really have a vendor; numbers grounded. */
+export function validatePlannerBriefing(raw: unknown, schedule: ScheduledTask[], plannerKey: string, allowed: Set<number>): { summary: string; items: PlannerItem[] } | null {
+  const parsed = plannerBriefingSchema.safeParse(raw);
+  if (!parsed.success) return null;
+  const summary = clean(parsed.data.summary);
+  if (summary.length < 20 || summary.length > 500 || !numbersGrounded(summary, allowed)) return null;
+  const byKey = new Map(schedule.map((t) => [t.id, t]));
+  const seen = new Set<string>();
+  const items = parsed.data.items.flatMap((i): PlannerItem[] => {
+    const t = byKey.get(i.taskKey);
+    const kind = PLANNER_ITEM_KINDS.find((k) => k === i.kind);
+    const text = clean(i.text);
+    if (!t || !kind || seen.has(t.id) || text.length < 10 || text.length > 220 || !numbersGrounded(text, allowed)) return [];
+    if (kind === "your_task" && t.ownerId !== plannerKey) return [];
+    if (kind === "vendor_followup" && !t.vendorId) return [];
+    seen.add(t.id);
+    return [{ taskKey: t.id, kind, text }];
+  });
+  return { summary, items: items.slice(0, 3) };
+}
+
+// ---------- Planner's approval-request draft ----------
+export const draftSchema = z.object({ title: z.string(), rationale: z.string() });
+
+export function validateDraft(raw: unknown, allowed: Set<number>): { title: string; rationale: string } | null {
+  const parsed = draftSchema.safeParse(raw);
+  if (!parsed.success) return null;
+  const title = clean(parsed.data.title);
+  const rationale = parsed.data.rationale.trim();
+  if (title.length < 5 || title.length > 160 || rationale.length < 20 || rationale.length > 1500) return null;
+  return numbersGrounded(title, allowed) && numbersGrounded(rationale, allowed) ? { title, rationale } : null;
+}

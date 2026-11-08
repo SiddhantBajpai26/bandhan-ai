@@ -31,6 +31,8 @@ describe("canAccess", () => {
     expect(canAccess("Family", "/tasks")).toBe(false);
     expect(canAccess("Planner", "/graph/")).toBe(true);
     expect(canAccess("Planner", "/graphs")).toBe(false);
+    expect(canAccess("Planner", "/replan/rsvp")).toBe(true); // view-only impact preview
+    expect(canAccess("Family", "/replan/rsvp")).toBe(false);
   });
   it("homes each role", () => {
     expect([homeFor("Couple"), homeFor("Partner"), homeFor("Family"), homeFor("Planner")]).toEqual(["/dashboard", "/dashboard", "/my-tasks", "/planner"]);

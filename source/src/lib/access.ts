@@ -24,7 +24,7 @@ export const homeFor = (role: WeddingRole): AppPath =>
 const allowed: Record<WeddingRole, string[] | "all-but-planner"> = {
   Couple: "all-but-planner",
   Partner: "all-but-planner",
-  Planner: ["/planner", "/graph", "/vendors", "/approvals", "/tasks/"],
+  Planner: ["/planner", "/graph", "/vendors", "/approvals", "/tasks/", "/replan/"], // replan: view-only
   Family: ["/my-tasks", "/tasks/"],
 };
 

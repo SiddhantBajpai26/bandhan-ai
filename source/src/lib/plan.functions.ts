@@ -47,7 +47,7 @@ export const previewTaskChange = createServerFn({ method: "POST" })
   .validator((data: unknown) => data)
   .handler(async ({ data }) => {
     const { db, auth, plan } = await ctx();
-    if (!auth?.membership) return { ok: false as const, error: "Please sign in again." };
+    if (!auth?.membership || auth.membership.role === "Family") return { ok: false as const, error: "Please sign in again." };
     return plan.previewTaskChange(db, auth.membership.weddingId, data);
   });
 

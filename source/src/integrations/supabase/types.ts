@@ -51,6 +51,33 @@ export type Database = {
         }
         Relationships: []
       }
+      ai_usage: {
+        Row: {
+          created_at: string
+          feature: string
+          id: string
+          model: string
+          outcome: string
+          wedding_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          feature: string
+          id?: string
+          model?: string
+          outcome: string
+          wedding_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          feature?: string
+          id?: string
+          model?: string
+          outcome?: string
+          wedding_id?: string | null
+        }
+        Relationships: []
+      }
       audit_events: {
         Row: {
           action: string

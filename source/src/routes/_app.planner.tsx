@@ -1,19 +1,25 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
-import { ArrowRight, CheckCircle2, Network, Send, Store } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { z } from "zod";
+import { ArrowRight, CheckCircle2, Loader2, Network, RotateCcw, Send, Sparkles, Store } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { PageHeader, StatusBadge } from "@/components/wedflow/status";
+import { AiLabel, PageHeader, Panel, StatusBadge } from "@/components/wedflow/status";
+import { AiUsage } from "@/components/wedflow/AiUsage";
+import { draftPlannerRequest, getPlannerBriefing } from "@/lib/ai.functions";
 import { sendPlannerProposal, toggleTaskDone, useDemo, usePlan, useSchedule } from "@/data/store";
-import { plannerProposals, vendors } from "@/data/wedding";
+import { plannerProposals, vendorById, vendors } from "@/data/wedding";
 import { daysFromToday, fmtDate, inr } from "@/lib/format";
 import { appHead } from "@/lib/meta";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/_app/planner")({
   ssr: false,
+  // Arriving from a change preview pre-fills the request: /planner?task=rsvp&date=2027-01-20#requests
+  validateSearch: z.object({ task: z.string().max(64).optional(), date: z.string().max(10).optional() }),
   head: appHead("Planner workspace", "Meera's operational workspace for Priya and Rahul: owned tasks, approval requests, wedding graph and vendors."),
   component: Planner,
 });
@@ -27,23 +33,89 @@ function Planner() {
   const [detail, setDetail] = useState("");
   const [affects, setAffects] = useState<string[]>([]);
   const [error, setError] = useState("");
-  const mine = schedule.filter((t) => t.ownerId === "meera" && t.baseStatus !== "done");
+  const [drafting, setDrafting] = useState(false);
+  const [drafted, setDrafted] = useState(false);
+  const mine = schedule.filter((t) => t.ownerId === (demo.personId || "meera") && t.baseStatus !== "done");
+  const queryClient = useQueryClient();
+  const { task: prefillTask, date: prefillDate } = Route.useSearch();
+
+  // AI briefing loads after the page; her task list above never waits for it.
+  const loadBriefing = async (force: boolean) => {
+    const r = await getPlannerBriefing({ data: { force } });
+    void queryClient.invalidateQueries({ queryKey: ["ai-usage"] });
+    return r;
+  };
+  const briefingKey = ["planner-briefing", wedding.id, plan.scheduleVersion];
+  const briefing = useQuery({ queryKey: briefingKey, queryFn: () => loadBriefing(false), staleTime: Infinity });
+  const retryBriefing = async () => queryClient.setQueryData(briefingKey, await loadBriefing(true));
+
+  useEffect(() => {
+    const t = plan.tasks.find((x) => x.id === prefillTask);
+    if (!t) return;
+    setAffects([t.id]);
+    if (prefillDate) setTitle(`Move “${t.title}” to ${fmtDate(prefillDate)}`);
+  }, [prefillTask, prefillDate, plan.tasks]);
+
+  // Gemini turns her rough one-liner into a clear request. It only fills the form; she reviews and sends.
+  const draft = async () => {
+    setError("");
+    if (!title.trim() || !affects.length) return setError("Write a rough one-line idea and tick what it affects, then draft with AI.");
+    setDrafting(true);
+    const r = await draftPlannerRequest({ data: { intent: title, affects } });
+    setDrafting(false);
+    void queryClient.invalidateQueries({ queryKey: ["ai-usage"] });
+    if (r.status !== "ok") return setError(r.reason === "rate_limited" ? "AI drafting is unavailable right now (free-tier limit reached). You can still write the request yourself." : "AI drafting is unavailable right now. You can still write the request yourself.");
+    setTitle(r.title);
+    setDetail(r.rationale);
+    setDrafted(true);
+  };
+  const startRequest = (taskKey: string) => {
+    setAffects([taskKey]);
+    document.getElementById("requests")?.scrollIntoView({ behavior: "smooth" });
+  };
   const history = [...plannerProposals, ...demo.sentProposals];
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     const issue = sendPlannerProposal({ title, detail, affects });
     if (issue) { setError(issue); return; }
-    setTitle(""); setDetail(""); setAffects([]); setError("");
+    setTitle(""); setDetail(""); setAffects([]); setError(""); setDrafted(false);
     toast.success("Sent to Priya & Rahul for approval");
   };
   return (
     <div className="space-y-8">
       <PageHeader title={`${demo.userName}'s workspace`} subtitle={`${wedding.coupleNames} · ${wedding.city} · ${daysFromToday(wedding.weddingDate)} days to go`} />
+      <Panel className="border-gold/40">
+        <div className="flex items-center justify-between">
+          <AiLabel>Planner briefing</AiLabel>
+          <span className="text-xs text-muted-foreground">{briefing.data?.status === "ok" ? "Written by Bandhan AI from the calculated schedule" : ""}</span>
+        </div>
+        {!briefing.data ? (
+          <p className="mt-4 flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Writing your briefing…</p>
+        ) : briefing.data.status === "unavailable" ? (
+          <div className="mt-4 rounded-xl border border-dashed p-4 text-sm">
+            <p className="font-semibold">Your briefing is unavailable right now.</p>
+            <p className="mt-1 text-muted-foreground">Your tasks and their statuses below are calculated without AI and are up to date.</p>
+            <Button variant="outline" size="sm" className="mt-3 rounded-full" onClick={retryBriefing}><RotateCcw className="mr-1 h-3.5 w-3.5" />Try again</Button>
+          </div>
+        ) : (<>
+          <p className="mt-3 font-serif text-xl leading-snug">{briefing.data.summary}</p>
+          {briefing.data.items.length > 0 && <ol className="mt-4 space-y-3">
+            {briefing.data.items.map((b) => (
+              <li key={b.taskKey} className="flex flex-col gap-2 rounded-xl border p-3 sm:flex-row sm:items-center">
+                <span className="w-fit shrink-0 rounded-full bg-accent px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-primary">{b.kind === "your_task" ? "Your task" : b.kind === "vendor_followup" ? "Vendor follow-up" : "Raise with the couple"}</span>
+                <Link to="/tasks/$id" params={{ id: b.taskKey }} className="flex-1 text-sm hover:underline">{b.text}</Link>
+                {b.kind === "raise_with_couple" && <Button variant="outline" size="sm" className="shrink-0 rounded-full" onClick={() => startRequest(b.taskKey)}>Start a request</Button>}
+              </li>
+            ))}
+          </ol>}
+        </>)}
+        <AiUsage />
+      </Panel>
       <section id="my-tasks" className="scroll-mt-24">
         <h2 className="mb-4 text-xl font-semibold">My tasks</h2>
         {mine.map((t) => (
           <div key={t.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 rounded-lg border bg-card p-5 sm:flex sm:justify-between">
-            <div className="min-w-0"><Link to="/tasks/$id" params={{ id: t.id }} className="font-semibold text-primary hover:underline">{t.title}</Link><p className="mt-1 text-sm text-muted-foreground">Due {fmtDate(t.newDue)} · Rajwada Caterers</p><div className="mt-2"><StatusBadge status={t.status} /></div></div>
+            <div className="min-w-0"><Link to="/tasks/$id" params={{ id: t.id }} className="font-semibold text-primary hover:underline">{t.title}</Link><p className="mt-1 text-sm text-muted-foreground">Due {fmtDate(t.newDue)}{vendorById(t.vendorId)?.name ? ` · ${vendorById(t.vendorId)?.name}` : ""}</p><div className="mt-2"><StatusBadge status={t.status} /></div></div>
             <Button variant={t.status === "Done" ? "secondary" : "outline"} onClick={() => toggleTaskDone(t.id)} className="shrink-0"><CheckCircle2 />{t.status === "Done" ? "Reopen task" : "Mark as done"}</Button>
           </div>
         ))}
@@ -55,8 +127,12 @@ function Planner() {
           <div><Label htmlFor="proposal-title">One-line description</Label><Input id="proposal-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="What would you like to change?" className="mt-2 bg-card" required maxLength={160} /></div>
           <div><Label htmlFor="proposal-rationale">Rationale</Label><Textarea id="proposal-rationale" value={detail} onChange={(e) => setDetail(e.target.value)} placeholder="Why is this change needed?" className="mt-2 bg-card" required maxLength={1500} /></div>
           <fieldset><legend className="text-sm font-medium">What it affects</legend><div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{plan.tasks.filter((t) => t.baseStatus !== "done").map((t) => <label key={t.id} className="flex items-start gap-2 text-sm"><input type="checkbox" checked={affects.includes(t.id)} onChange={(e) => setAffects((ids) => e.target.checked ? [...ids, t.id] : ids.filter((id) => id !== t.id))} className="mt-1 accent-primary" />{t.title}</label>)}</div></fieldset>
+          {drafted && <p className="text-xs text-muted-foreground"><Sparkles className="mr-1 inline h-3.5 w-3.5 text-gold" />Drafted by Bandhan AI. Review and edit before sending. Nothing is sent until you click Send.</p>}
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-          <Button type="submit"><Send />Send for approval</Button>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="outline" disabled={drafting} onClick={draft}>{drafting ? <Loader2 className="animate-spin" /> : <Sparkles />}Draft with AI</Button>
+            <Button type="submit"><Send />Send for approval</Button>
+          </div>
         </form>
         <h3 className="mb-3 mt-7 text-base font-semibold">Already sent</h3>
         <div className="divide-y border-y">{history.map((p) => <article key={p.id} className="py-4"><div className="grid grid-cols-[minmax(0,1fr)_auto] gap-3"><h4 className="min-w-0 font-semibold">{p.title}</h4><span className="text-xs font-medium text-primary">{demo.approvals[p.id]?.replaceAll("_", " ") || "Pending"}</span></div><p className="mt-1 text-sm text-muted-foreground">{p.detail}</p><p className="mt-2 text-xs text-muted-foreground">Sent {fmtDate(p.submitted)} · Affects: {p.affects.map((id) => plan.tasks.find((t) => t.id === id)?.title ?? id).join(", ")}</p></article>)}</div>

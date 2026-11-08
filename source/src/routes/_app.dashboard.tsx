@@ -6,6 +6,7 @@ import { AiLabel, Panel, StatusBadge } from "@/components/wedflow/status";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useDemo, useEvents, usePlan, useSchedule } from "@/data/store";
 import { getBriefing } from "@/lib/ai.functions";
+import { AiUsage } from "@/components/wedflow/AiUsage";
 import { budget, guestSummary, printingDelay, vendors } from "@/data/wedding";
 import { addDays, format, parseISO } from "date-fns";
 import { daysFromToday, fmtDate, inrShort } from "@/lib/format";
@@ -37,8 +38,13 @@ function Dashboard() {
   const counts = (["On Track", "At Risk", "Delayed", "Blocked"] as const).map((s) => [s, schedule.filter((t) => t.status === s).length + (s === "At Risk" ? conflicts.length : 0)] as const);
 
   // AI briefing loads after the page; the computed numbers above never wait for it.
-  const briefing = useQuery({ queryKey: ["briefing", wedding.id, scheduleVersion], queryFn: () => getBriefing({ data: {} }), staleTime: Infinity });
-  const retryBriefing = async () => queryClient.setQueryData(["briefing", wedding.id, scheduleVersion], await getBriefing({ data: { force: true } }));
+  const loadBriefing = async (force: boolean) => {
+    const r = await getBriefing({ data: { force } });
+    void queryClient.invalidateQueries({ queryKey: ["ai-usage"] });
+    return r;
+  };
+  const briefing = useQuery({ queryKey: ["briefing", wedding.id, scheduleVersion], queryFn: () => loadBriefing(false), staleTime: Infinity });
+  const retryBriefing = async () => queryClient.setQueryData(["briefing", wedding.id, scheduleVersion], await loadBriefing(true));
   // Recommended actions are calculated, not AI: the most urgent open tasks by status, then due date.
   const rank: Record<string, number> = { Conflict: 0, Delayed: 1, "At Risk": 2, Blocked: 3, "On Track": 4 };
   const actions = open.slice().sort((a, b) => (rank[a.status] ?? 9) - (rank[b.status] ?? 9) || a.newDue.localeCompare(b.newDue)).slice(0, 4);
@@ -93,6 +99,7 @@ function Dashboard() {
             ))}
           </ol>
           </>)}
+          <AiUsage />
         </Panel>
       </div>
 

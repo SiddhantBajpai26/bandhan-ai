@@ -251,13 +251,14 @@ function Replan() {
         <p className="text-sm text-muted-foreground">
           {!fresh ? <span className="inline-flex items-center gap-1"><Loader2 className="h-4 w-4 animate-spin" />Recalculating…</span>
             : plan.lastChange?.taskKey === id ? <span className="inline-flex items-center gap-1 text-ontrack"><CheckCircle2 className="h-4 w-4" />A change to this task was already approved. This previews another one.</span>
-            : "Nothing changes on your timeline until you approve."}
+            : canApprove ? "Nothing changes on your timeline until you approve."
+            : `View only: ${plan.wedding.coupleNames} approve changes. Send them a request with this impact.`}
         </p>
         {canApprove ? <div className="flex gap-2">
           <Button variant="ghost" className="rounded-full" onClick={dismiss}><X className="mr-1 h-4 w-4" />Dismiss</Button>
           <Button variant="outline" className="rounded-full" disabled={!option?.editable.length} onClick={() => setModifying((m) => !m)}><Pencil className="mr-1 h-4 w-4" />Modify</Button>
           <Button className="rounded-full px-6" disabled={!fresh || approving} onClick={approve}>{approving ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Check className="mr-1 h-4 w-4" />}Approve</Button>
-        </div> : <Button asChild><Link to="/planner" hash="requests">Send an approval request</Link></Button>}
+        </div> : <Button asChild className="rounded-full"><Link to="/planner" hash="requests" search={{ task: id, date: newDate }}>Raise a request about this <ArrowRight className="ml-1 h-4 w-4" /></Link></Button>}
       </div>
     </div>
   );

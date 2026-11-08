@@ -84,13 +84,14 @@ function TaskDetail() {
         </Panel>
 
         <div className="space-y-5">
-          {demo.role !== "Planner" ? <Panel>
-            <h2 className="flex items-center gap-2 text-xl font-semibold"><CalendarClock className="h-5 w-5 text-gold" />Change this task's date</h2>
-            <p className="mt-1 text-sm text-muted-foreground">Bandhan AI will show what this affects before anything changes.</p>
+          <Panel>
+            <h2 className="flex items-center gap-2 text-xl font-semibold"><CalendarClock className="h-5 w-5 text-gold" />{demo.role === "Planner" ? "Check a new date" : "Change this task's date"}</h2>
+            <p className="mt-1 text-sm text-muted-foreground">{demo.role === "Planner" ? "See what a new date would affect. Only the couple can approve changes; you can send them a request." : "Bandhan AI will show what this affects before anything changes."}</p>
             <DatePicker value={newDate} onChange={setNewDate} className="mt-4" />
-            <Button className="mt-3 w-full rounded-full" onClick={changeDate}>Preview impact <ArrowRight className="ml-1 h-4 w-4" /></Button>
+            <Button className="mt-3 w-full rounded-full" onClick={changeDate}>{demo.role === "Planner" ? "Check impact (view only)" : "Preview impact"} <ArrowRight className="ml-1 h-4 w-4" /></Button>
             {isDemoWedding && id === "printing" && <p className="mt-2 text-xs text-muted-foreground">Demo: 17 Dec = the 7-day delay reported by Kalamkari Press.</p>}
-          </Panel> : <Panel><p className="text-sm text-muted-foreground">Date changes need Priya & Rahul’s approval.</p><Button asChild variant="outline" className="mt-3"><Link to="/planner" hash="requests">Raise an approval request</Link></Button></Panel>}
+            {demo.role === "Planner" && <Button asChild variant="outline" className="mt-2 w-full rounded-full"><Link to="/planner" hash="requests" search={{ task: id }}>Raise an approval request</Link></Button>}
+          </Panel>
           {canUpdate && <Panel>
             <Button variant={done ? "secondary" : "outline"} className="w-full rounded-full" onClick={() => toggleTaskDone(id)}>
               <CheckCircle2 className="mr-1 h-4 w-4" />{done || t.baseStatus === "done" ? "Marked done" : "Mark as done"}

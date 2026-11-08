@@ -151,10 +151,11 @@ describe.skipIf(!liveEnabled)("change & approval (live Supabase)", () => {
   describe("over HTTP", () => {
     let up = false;
     beforeAll(async () => { up = await h.appUp(); });
-    it("serves the preview to the couple only, redirects the old demo link, and every screen renders the saved dates", async ({ skip }) => {
+    it("serves the preview to the couple (and view-only to the planner), redirects the old demo link, and every screen renders the saved dates", async ({ skip }) => {
       if (!up) skip();
       expect((await h.get("/replan/rsvp?date=2027-01-15", couple.cookie)).status).toBe(200);
-      expect((await h.get("/replan/rsvp?date=2027-01-15", planner.cookie)).headers.get("location")).toContain("/planner");
+      expect((await h.get("/replan/rsvp?date=2027-01-15", planner.cookie)).status).toBe(200); // view-only (approval is refused server-side, tested above)
+      expect((await h.get("/replan/rsvp?date=2027-01-15", family.cookie)).headers.get("location")).toContain("/my-tasks");
       expect((await h.get("/replan/printing-delay", couple.cookie)).headers.get("location")).toMatch(/\/replan\/printing\?date=2026-12-2\d/);
       for (const path of ["/dashboard", "/timeline", "/graph", "/tasks", "/tasks/printing"]) {
         const res = await h.get(path, couple.cookie);

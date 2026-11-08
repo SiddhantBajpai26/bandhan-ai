@@ -31,3 +31,23 @@ export const ensurePlanReasons = createServerFn({ method: "POST" })
     const { admin, auth, ai } = await ctx();
     return ai.ensurePlanReasons(admin, auth, { force: !!data.force });
   });
+
+export const getPlannerBriefing = createServerFn({ method: "POST" })
+  .validator((d: unknown) => force.parse(d ?? {}))
+  .handler(async ({ data }) => {
+    const { db, admin, auth, ai } = await ctx();
+    return ai.getPlannerBriefing(admin, db, auth, { force: !!data.force });
+  });
+
+/** Planner asks Gemini to draft a request. Returns text only; the planner edits and sends it herself. */
+export const draftPlannerRequest = createServerFn({ method: "POST" })
+  .validator((d: unknown) => z.object({ intent: z.string().max(300), affects: z.array(z.string().max(64)).max(20) }).parse(d))
+  .handler(async ({ data }) => {
+    const { db, admin, auth, ai } = await ctx();
+    return ai.draftPlannerRequest(admin, db, auth, data);
+  });
+
+export const getAiUsage = createServerFn({ method: "GET" }).handler(async () => {
+  const { admin, auth, ai } = await ctx();
+  return ai.getAiUsage(admin, auth);
+});
