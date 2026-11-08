@@ -12,7 +12,10 @@ import { Textarea } from "@/components/ui/textarea";
 import { DatePicker } from "@/components/wedflow/DatePicker";
 import { PageHeader, Panel, StatusBadge } from "@/components/wedflow/status";
 import { tasksForEvent, timeSlots, venueAreas, vendorsForEvent, type EventDetails } from "@/data/events";
-import { saveEventDetails, useEvents, usePlan, useSchedule } from "@/data/store";
+import { useEvents, usePlan, useSchedule } from "@/data/store";
+import { validateEventDetails } from "@/data/events";
+import { saveEventDetails } from "@/lib/records.functions";
+import { useRouter } from "@tanstack/react-router";
 import type { WeddingEvent } from "@/data/types";
 import { appHead } from "@/lib/meta";
 
@@ -84,12 +87,18 @@ function EventDetail({ event }: { event: WeddingEvent }) {
   const { wedding, vendors } = usePlan();
   const linkedTasks = tasksForEvent(schedule, event.id);
   const linkedVendors = vendorsForEvent(vendors, event.id);
-  function save() {
-    const problem = saveEventDetails(event.id, { date: draft.date, timeOfDay: draft.timeOfDay, venueArea: draft.venueArea, guestCount: draft.guestCount, notes: draft.notes });
+  const router = useRouter();
+  // Saved to the wedding's events table: Dashboard, Timeline and every other account read the same row.
+  async function save() {
+    const details = { date: draft.date, timeOfDay: draft.timeOfDay, venueArea: draft.venueArea, guestCount: draft.guestCount, notes: draft.notes };
+    const problem = validateEventDetails(details);
     setError(problem);
     if (problem) return;
+    const r = await saveEventDetails({ data: { key: event.id, ...details } });
+    if (!r.ok) return setError(r.error);
+    await router.invalidate();
     setEditing(false);
-    toast.success(`${event.name} details saved on this device`, { description: "Shared event editing isn't connected yet, so others won't see this change." });
+    toast.success(`${event.name} details saved`);
   }
   return (
     <DialogContent className="max-h-[90dvh] w-[calc(100%-2rem)] max-w-2xl overflow-y-auto">

@@ -3,7 +3,6 @@ import { useMemo, useSyncExternalStore } from "react";
 import { useRouteContext } from "@tanstack/react-router";
 import { computeSchedule } from "./engine";
 import { dependencies, printingDelay, tasks } from "./wedding";
-import { resolveEvents, validateEventDetails, type EventDetails } from "./events";
 import { demoAccounts, type DemoAccount } from "./planner";
 
 export interface DemoState {
@@ -13,7 +12,6 @@ export interface DemoState {
   accounts: DemoAccount[];
   role: "Couple" | "Family" | "Planner";
   planDecisions: Record<string, "accepted" | "rejected">;
-  eventEdits: Record<string, EventDetails>;
 }
 
 const KEY = "wedflow-demo-v1";
@@ -24,7 +22,6 @@ const initial: DemoState = {
   accounts: demoAccounts,
   role: "Couple",
   planDecisions: {},
-  eventEdits: {},
 };
 
 let state: DemoState = initial;
@@ -99,18 +96,10 @@ export function useOwner(ownerId: string, ownerName?: string) {
 }
 
 export function useEvents() {
-  const { eventEdits } = useDemo();
   const { events } = usePlan();
-  // ponytail: event edits still live in the demo store; persisting them is a later phase.
-  return useMemo(() => resolveEvents(events, eventEdits), [events, eventEdits]);
+  return events; // saved in the events table (Phase 6)
 }
 
-export function saveEventDetails(id: string, details: EventDetails) {
-  const error = validateEventDetails(details);
-  if (error) return error;
-  setDemo((s) => ({ eventEdits: { ...s.eventEdits, [id]: details } }));
-  return undefined;
-}
 
 /** The wedding's current schedule, computed by the engine on the server with the page data. */
 export function useSchedule() {
