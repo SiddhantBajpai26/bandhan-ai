@@ -8,11 +8,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Avatar, Logo } from "@/components/wedflow/status";
-import { resetDemo, setDemo, useDemo } from "@/data/store";
+import { resetDemo, setDemo, usePlan } from "@/data/store";
 import { supabase } from "@/integrations/supabase/client";
 import { canAccess, demoRoleFor, type WeddingRole } from "@/lib/access";
 import { guardAppRoute } from "@/lib/auth.functions";
-import { plannerProposals } from "@/data/wedding";
 import { daysFromToday, fmtDate } from "@/lib/format";
 
 export const Route = createFileRoute("/_app")({
@@ -55,8 +54,7 @@ const plannerNav = [
 ] as const;
 
 function SidebarContent({ onNavigate, role }: { onNavigate?: () => void; role: WeddingRole }) {
-  const { approvals, sentProposals } = useDemo();
-  const pending = [...plannerProposals, ...sentProposals].filter((p) => !approvals[p.id]).length;
+  const pending = usePlan().proposals.filter((p) => p.status === "pending").length;
   const visibleNav = role === "Planner" ? plannerNav : nav.filter((n) => canAccess(role, n.to));
   return (
     <div className="flex h-full flex-col">
@@ -148,7 +146,7 @@ function AppLayout() {
               <DropdownMenuContent align="end" className="w-80">
                 <DropdownMenuLabel>Notifications</DropdownMenuLabel>
                 {alerts > 0 && <DropdownMenuItem onClick={() => navigate({ to: "/timeline" })}><span className="text-conflict">●</span> {alerts} task{alerts === 1 ? " is" : "s are"} in conflict</DropdownMenuItem>}
-                <DropdownMenuItem onClick={() => navigate({ to: "/approvals" })}>Meera proposed 3 changes for approval</DropdownMenuItem>
+                {plan.proposals.some((p) => p.status === "pending") && <DropdownMenuItem onClick={() => navigate({ to: "/approvals" })}>{plan.proposals.filter((p) => p.status === "pending").length} planner request{plan.proposals.filter((p) => p.status === "pending").length === 1 ? "" : "s"} waiting for a decision</DropdownMenuItem>}
                 <DropdownMenuItem onClick={() => navigate({ to: "/tasks/$id", params: { id: "decor-contract" } })}>Décor contract is awaiting signature</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>

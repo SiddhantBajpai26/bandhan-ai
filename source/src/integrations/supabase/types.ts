@@ -318,6 +318,57 @@ export type Database = {
         }
         Relationships: []
       }
+      planner_proposals: {
+        Row: {
+          affects: string[]
+          created_at: string
+          decided_at: string | null
+          decided_by: string | null
+          detail: string
+          id: string
+          proposed_by: string | null
+          proposer_key: string
+          proposer_name: string
+          status: string
+          submitted_on: string
+          title: string
+          updated_at: string
+          wedding_id: string
+        }
+        Insert: {
+          affects: string[]
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          detail: string
+          id?: string
+          proposed_by?: string | null
+          proposer_key?: string
+          proposer_name?: string
+          status?: string
+          submitted_on?: string
+          title: string
+          updated_at?: string
+          wedding_id: string
+        }
+        Update: {
+          affects?: string[]
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          detail?: string
+          id?: string
+          proposed_by?: string | null
+          proposer_key?: string
+          proposer_name?: string
+          status?: string
+          submitted_on?: string
+          title?: string
+          updated_at?: string
+          wedding_id?: string
+        }
+        Relationships: []
+      }
       plan_generations: {
         Row: {
           activated_at: string | null

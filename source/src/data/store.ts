@@ -2,22 +2,17 @@
 import { useMemo, useSyncExternalStore } from "react";
 import { useRouteContext } from "@tanstack/react-router";
 import { computeSchedule } from "./engine";
-import { DEMO_TODAY, dependencies, plannerProposals, printingDelay, tasks } from "./wedding";
+import { dependencies, printingDelay, tasks } from "./wedding";
 import { resolveEvents, validateEventDetails, type EventDetails } from "./events";
-import { canApprove, canUpdateTask, createProposal, demoAccounts, validateProposal, type DemoAccount, type ProposalDraft } from "./planner";
-import type { PlannerProposal } from "./types";
-
-export type ApprovalDecision = "approved" | "rejected" | "changes_requested";
+import { canUpdateTask, demoAccounts, type DemoAccount } from "./planner";
 
 export interface DemoState {
   userName: string;
   personId: string;
   email: string;
   accounts: DemoAccount[];
-  sentProposals: PlannerProposal[];
   role: "Couple" | "Family" | "Planner";
   planDecisions: Record<string, "accepted" | "rejected">;
-  approvals: Record<string, ApprovalDecision>;
   completed: string[];
   eventEdits: Record<string, EventDetails>;
 }
@@ -28,10 +23,8 @@ const initial: DemoState = {
   personId: "priya",
   email: "priya@example.com",
   accounts: demoAccounts,
-  sentProposals: [],
   role: "Couple",
   planDecisions: {},
-  approvals: {},
   completed: [],
   eventEdits: {},
 };
@@ -75,23 +68,6 @@ export function loginDemo(account: DemoAccount) {
 export function registerDemo(account: DemoAccount) {
   setDemo((s) => ({ accounts: [...s.accounts.filter((a) => a.email !== account.email), account] }));
   loginDemo(account);
-}
-export function sendPlannerProposal(draft: ProposalDraft) {
-  const s = getDemo();
-  if (s.role !== "Planner") return "Only the planner can send a request.";
-  const error = validateProposal(draft);
-  if (error) return error;
-  const proposal = createProposal(draft, crypto.randomUUID(), DEMO_TODAY);
-  setDemo({ sentProposals: [...s.sentProposals, proposal] });
-  return undefined;
-}
-export function decideProposal(id: string, decision: ApprovalDecision | null) {
-  const s = getDemo();
-  if (!canApprove(s.role)) return;
-  if (![...plannerProposals, ...s.sentProposals].some((p) => p.id === id)) return;
-  const approvals = { ...s.approvals };
-  if (decision) approvals[id] = decision; else delete approvals[id];
-  setDemo({ approvals });
 }
 export function toggleTaskDone(id: string) {
   const s = getDemo();

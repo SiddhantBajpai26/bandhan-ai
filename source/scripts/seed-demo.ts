@@ -4,7 +4,7 @@
 // Re-running rebuilds the demo wedding from scratch. Values come from src/data/wedding.ts, never retyped here.
 import { createClient } from "@supabase/supabase-js";
 import { buildPlanFromTemplate, OWNER_SLOTS, TEMPLATE_VERSION, type OwnerSlot } from "../src/data/plan-template.ts";
-import { events, people, wedding } from "../src/data/wedding.ts";
+import { events, people, plannerProposals, wedding } from "../src/data/wedding.ts";
 
 const [priyaEmail, meeraEmail] = process.argv.slice(2).map((e) => e.trim().toLowerCase());
 const emailOk = (e?: string) => !!e && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
@@ -63,6 +63,13 @@ if (error) throw error;
 const { weddingId, generationId } = created as { weddingId: string; generationId: string };
 const activated = await admin.rpc("activate_plan", { p_generation: generationId, p_actor: null as unknown as string });
 if (activated.error) throw activated.error;
+
+// Meera's three example requests, as shared records (pending, for the couple to decide).
+const seeded = await admin.from("planner_proposals").insert(plannerProposals.map((p) => ({
+  wedding_id: weddingId, title: p.title, detail: p.detail, affects: p.affects, proposed_by: logins.meera!.userId,
+  proposer_key: "meera", proposer_name: people.find((x) => x.id === "meera")!.name, submitted_on: p.submitted,
+})));
+if (seeded.error) throw seeded.error;
 
 for (const p of people) console.log(`✓ ${p.name} (${p.role})${logins[p.id] ? ` → ${logins[p.id]!.email}` : " — listed, no login"}`);
 console.log(`✓ Wedding "${wedding.coupleNames}" (id ${weddingId}): ${JSON.stringify(activated.data)}`);

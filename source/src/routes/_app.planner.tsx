@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { z } from "zod";
@@ -10,8 +10,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { AiLabel, PageHeader, Panel, StatusBadge } from "@/components/wedflow/status";
 import { AiUsage } from "@/components/wedflow/AiUsage";
 import { draftPlannerRequest, getPlannerBriefing } from "@/lib/ai.functions";
-import { sendPlannerProposal, toggleTaskDone, useDemo, usePlan, useSchedule } from "@/data/store";
-import { plannerProposals, vendorById, vendors } from "@/data/wedding";
+import { toggleTaskDone, useDemo, usePlan, useSchedule } from "@/data/store";
+import { submitPlannerProposal } from "@/lib/plan.functions";
+import { vendorById, vendors } from "@/data/wedding";
 import { daysFromToday, fmtDate, inr } from "@/lib/format";
 import { appHead } from "@/lib/meta";
 import { toast } from "sonner";
@@ -73,13 +74,20 @@ function Planner() {
     setAffects([taskKey]);
     document.getElementById("requests")?.scrollIntoView({ behavior: "smooth" });
   };
-  const history = [...plannerProposals, ...demo.sentProposals];
-  const submit = (e: React.FormEvent) => {
+  const router = useRouter();
+  const [sending, setSending] = useState(false);
+  const history = [...plan.proposals].reverse();
+  const statusLabel = { pending: "Pending", approved: "Approved", rejected: "Rejected", changes_requested: "Changes requested" } as const;
+  // Saved in the database, so the couple sees it on their Approvals page.
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const issue = sendPlannerProposal({ title, detail, affects });
-    if (issue) { setError(issue); return; }
+    setSending(true);
+    const r = await submitPlannerProposal({ data: { title, detail, affects } });
+    setSending(false);
+    if (!r.ok) { setError(r.error); return; }
+    await router.invalidate();
     setTitle(""); setDetail(""); setAffects([]); setError(""); setDrafted(false);
-    toast.success("Sent to Priya & Rahul for approval");
+    toast.success(`Sent to ${wedding.coupleNames} for approval`);
   };
   return (
     <div className="space-y-8">
@@ -122,7 +130,7 @@ function Planner() {
       </section>
       <section id="requests" className="scroll-mt-24 border-t pt-7">
         <h2 className="text-xl font-semibold">Raise an approval request</h2>
-        <p className="mt-1 text-sm text-muted-foreground">Sent to Priya & Rahul for approval. Their decision comes before any plan changes.</p>
+        <p className="mt-1 text-sm text-muted-foreground">Sent to {wedding.coupleNames} for approval. Their decision comes before any plan changes.</p>
         <form onSubmit={submit} className="mt-5 space-y-4">
           <div><Label htmlFor="proposal-title">One-line description</Label><Input id="proposal-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="What would you like to change?" className="mt-2 bg-card" required maxLength={160} /></div>
           <div><Label htmlFor="proposal-rationale">Rationale</Label><Textarea id="proposal-rationale" value={detail} onChange={(e) => setDetail(e.target.value)} placeholder="Why is this change needed?" className="mt-2 bg-card" required maxLength={1500} /></div>
@@ -131,11 +139,11 @@ function Planner() {
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           <div className="flex flex-wrap gap-2">
             <Button type="button" variant="outline" disabled={drafting} onClick={draft}>{drafting ? <Loader2 className="animate-spin" /> : <Sparkles />}Draft with AI</Button>
-            <Button type="submit"><Send />Send for approval</Button>
+            <Button type="submit" disabled={sending}>{sending ? <Loader2 className="animate-spin" /> : <Send />}Send for approval</Button>
           </div>
         </form>
         <h3 className="mb-3 mt-7 text-base font-semibold">Already sent</h3>
-        <div className="divide-y border-y">{history.map((p) => <article key={p.id} className="py-4"><div className="grid grid-cols-[minmax(0,1fr)_auto] gap-3"><h4 className="min-w-0 font-semibold">{p.title}</h4><span className="text-xs font-medium text-primary">{demo.approvals[p.id]?.replaceAll("_", " ") || "Pending"}</span></div><p className="mt-1 text-sm text-muted-foreground">{p.detail}</p><p className="mt-2 text-xs text-muted-foreground">Sent {fmtDate(p.submitted)} · Affects: {p.affects.map((id) => plan.tasks.find((t) => t.id === id)?.title ?? id).join(", ")}</p></article>)}</div>
+        <div className="divide-y border-y">{history.length === 0 && <p className="py-4 text-sm text-muted-foreground">Nothing sent yet.</p>}{history.map((p) => <article key={p.id} className="py-4"><div className="grid grid-cols-[minmax(0,1fr)_auto] gap-3"><h4 className="min-w-0 font-semibold">{p.title}</h4><span className="text-xs font-medium text-primary">{statusLabel[p.status]}</span></div><p className="mt-1 text-sm text-muted-foreground">{p.detail}</p><p className="mt-2 text-xs text-muted-foreground">Sent {fmtDate(p.submitted)} · Affects: {p.affects.map((id) => plan.tasks.find((t) => t.id === id)?.title ?? id).join(", ")}</p></article>)}</div>
       </section>
       <section className="border-t pt-7">
         <div className="flex items-center gap-2"><Network className="h-5 w-5 text-gold" /><h2 className="text-xl font-semibold">Wedding graph</h2></div>

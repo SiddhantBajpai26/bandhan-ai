@@ -38,13 +38,18 @@ export interface PlanData {
   lastChange: { version: number; taskKey: string; taskTitle: string; optionTitle: string | null; approvedAt: string } | null;
   /** The seeded Priya & Rahul demo wedding (its scripted printing-delay story may be shown). */
   isDemoWedding: boolean;
+  /** Planner approval requests + the couple's decisions, shared by everyone in the wedding (not Family). */
+  proposals: ProposalRecord[];
 }
+
+export type ProposalStatus = "pending" | "approved" | "rejected" | "changes_requested";
+export interface ProposalRecord { id: string; title: string; detail: string; affects: string[]; proposedBy: string; proposerName: string; submitted: string; status: ProposalStatus; decidedAt: string | null }
 
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).map((w) => w[0]).join("").slice(0, 2).toUpperCase() || "?";
 
 /** Load everything the signed-in screens need. `db` must be the caller's own (RLS) client. */
 export async function loadPlan(db: Db, weddingId: string): Promise<PlanData> {
-  const [w, ev, tk, dp, mem, gen, audit] = await Promise.all([
+  const [w, ev, tk, dp, mem, gen, audit, props] = await Promise.all([
     db.from("weddings").select("*").eq("id", weddingId).single(),
     db.from("events").select("*").eq("wedding_id", weddingId).order("sort"),
     db.from("tasks").select("*").eq("wedding_id", weddingId).order("due_date"),
@@ -52,8 +57,9 @@ export async function loadPlan(db: Db, weddingId: string): Promise<PlanData> {
     db.from("wedding_memberships").select("role, display_name, relation, person_key, invited_email").eq("wedding_id", weddingId).order("created_at"),
     db.from("plan_generations").select("status").eq("wedding_id", weddingId).eq("status", "draft").limit(1),
     db.from("audit_events").select("entity_key, details, created_at, schedule_version").eq("wedding_id", weddingId).eq("action", "schedule_change_approved").order("created_at", { ascending: false }).limit(1),
+    db.from("planner_proposals").select("*").eq("wedding_id", weddingId).order("created_at"),
   ]);
-  const err = w.error ?? ev.error ?? tk.error ?? dp.error ?? mem.error ?? gen.error ?? audit.error;
+  const err = w.error ?? ev.error ?? tk.error ?? dp.error ?? mem.error ?? gen.error ?? audit.error ?? props.error;
   if (err || !w.data) throw new Error("Could not load your wedding. Please try again.");
 
   const eventKey = new Map((ev.data ?? []).map((e) => [e.id, e.key]));
@@ -107,7 +113,53 @@ export async function loadPlan(db: Db, weddingId: string): Promise<PlanData> {
         }
       : null,
     isDemoWedding: row.seed_key === demoWedding.id,
+    proposals: (props.data ?? []).map((p) => ({
+      id: p.id, title: p.title, detail: p.detail, affects: p.affects, proposedBy: p.proposer_key, proposerName: p.proposer_name,
+      submitted: p.submitted_on, status: p.status as ProposalStatus, decidedAt: p.decided_at,
+    })),
   };
+}
+
+// ---------- Planner approval requests (shared, server-enforced) ----------
+
+export const proposalSchema = z.object({
+  title: z.string().trim().min(1, "Add a one-line description.").max(160),
+  detail: z.string().trim().min(1, "Add a rationale for the couple.").max(1500),
+  affects: z.array(z.string().max(64)).min(1, "Choose at least one affected task.").max(20),
+});
+
+/** Planner-only: a request the couple will decide on. Affected tasks must be real tasks of this wedding. */
+export async function submitPlannerProposal(admin: Db, auth: AuthContext | null, raw: unknown): Promise<Result<{ id: string }>> {
+  if (auth?.membership?.role !== "Planner") return fail("Only the planner can send approval requests.");
+  const p = proposalSchema.safeParse(raw);
+  if (!p.success) return fail(p.error.issues[0]?.message ?? "Check your request.");
+  const weddingId = auth.membership.weddingId;
+  const affects = [...new Set(p.data.affects)];
+  const { data: known } = await admin.from("tasks").select("key").eq("wedding_id", weddingId).in("key", affects);
+  if ((known?.length ?? 0) !== affects.length) return fail("Choose tasks from this wedding's plan.");
+  const { data, error } = await admin.from("planner_proposals").insert({
+    wedding_id: weddingId, title: p.data.title, detail: p.data.detail, affects, proposed_by: auth.userId,
+    proposer_key: auth.membership.personKey ?? "", proposer_name: auth.membership.displayName || auth.fullName,
+  }).select("id").single();
+  if (error || !data) return fail("Couldn't send your request. Please try again.");
+  await admin.from("audit_events").insert({ wedding_id: weddingId, actor_id: auth.userId, action: "proposal_submitted", entity_type: "proposal", entity_key: data.id.slice(0, 64), details: { title: p.data.title, affects } });
+  return { ok: true, id: data.id };
+}
+
+export const proposalDecisionSchema = z.object({ id: z.string().uuid(), decision: z.enum(["pending", "approved", "rejected", "changes_requested"]) });
+
+/** Couple-only: approve / reject / request changes, or undo back to pending. Records the decision (no plan edits). */
+export async function decidePlannerProposal(admin: Db, auth: AuthContext | null, raw: unknown): Promise<Result> {
+  if (!isCouple(auth) || !auth?.membership) return fail("Only the couple can decide on requests.");
+  const p = proposalDecisionSchema.safeParse(raw);
+  if (!p.success) return fail("Invalid decision.");
+  const pending = p.data.decision === "pending";
+  const { data } = await admin.from("planner_proposals").update({
+    status: p.data.decision, decided_by: pending ? null : auth.userId, decided_at: pending ? null : new Date().toISOString(), updated_at: new Date().toISOString(),
+  }).eq("id", p.data.id).eq("wedding_id", auth.membership.weddingId).select("id");
+  if (!data?.length) return fail("That request isn't part of your wedding.");
+  await admin.from("audit_events").insert({ wedding_id: auth.membership.weddingId, actor_id: auth.userId, action: pending ? "proposal_undone" : `proposal_${p.data.decision}`, entity_type: "proposal", entity_key: p.data.id.slice(0, 64), details: {} });
+  return { ok: true };
 }
 
 // ---------- Changing a task's date: preview (read-only) and approve (transactional) ----------

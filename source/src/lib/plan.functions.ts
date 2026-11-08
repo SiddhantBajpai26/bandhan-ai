@@ -58,3 +58,19 @@ export const approveTaskChange = createServerFn({ method: "POST" })
     const { db, admin, auth, plan } = await ctx();
     return plan.approveTaskChange(admin, db, auth, data);
   });
+
+/** Planner sends an approval request (shared with the couple via the database). */
+export const submitPlannerProposal = createServerFn({ method: "POST" })
+  .validator((data: unknown) => data)
+  .handler(async ({ data }) => {
+    const { admin, auth, plan } = await ctx();
+    return plan.submitPlannerProposal(admin, auth, data);
+  });
+
+/** Couple decides on (or undoes) a planner request. */
+export const decidePlannerProposal = createServerFn({ method: "POST" })
+  .validator((data: unknown) => data)
+  .handler(async ({ data }) => {
+    const { admin, auth, plan } = await ctx();
+    return plan.decidePlannerProposal(admin, auth, data);
+  });
