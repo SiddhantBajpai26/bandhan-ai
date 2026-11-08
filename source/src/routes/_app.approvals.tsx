@@ -68,6 +68,9 @@ function ProposalCard({ p, allowed, isPlanner }: { p: ProposalRecord; allowed: b
           <h2 className="mt-1 text-2xl font-semibold">{p.title}</h2>
           <p className="mt-1 text-sm text-muted-foreground">{p.detail}</p>
           <p className="mt-2 text-xs">Affects: {p.affects.map((a) => <Link key={a} to="/tasks/$id" params={{ id: a }} className="mr-2 font-semibold text-primary hover:underline">{tasks.find((t) => t.id === a)?.title ?? a}</Link>)}</p>
+          {p.change && (
+            <p className="mt-2 text-sm"><span className="font-semibold">Proposed change:</span> move “{tasks.find((t) => t.id === p.change?.taskKey)?.title ?? p.change.taskKey}” to {fmtDate(p.change.newDate)}</p>
+          )}
           {p.note && (
             <p className="mt-3 rounded-xl border border-gold/40 bg-gold/5 p-3 text-sm">
               <span className="font-semibold">{p.status === "changes_requested" ? `${wedding.coupleNames} asked for changes: ` : p.status === "pending" ? "Earlier note from the couple: " : "Couple's note: "}</span>{p.note}
@@ -89,15 +92,17 @@ function ProposalCard({ p, allowed, isPlanner }: { p: ProposalRecord; allowed: b
           p.status === "changes_requested" ? (<>
             <span className="mr-auto text-sm font-semibold">Changes requested by the couple</span>
             <Button asChild size="sm" className="rounded-full"><Link to="/planner" hash="requests" search={{ revise: p.id }}><Pencil className="mr-1 h-4 w-4" />Revise and resend</Link></Button>
-          </>) : <span className="text-sm font-semibold">{d ? labels[d] : "Pending couple approval"}</span>
+          </>) : <span className="text-sm font-semibold">{d ? labels[d] : "Pending couple approval"}{d === "approved" ? (p.appliedVersion ? " · applied to the schedule" : " · decision recorded, not auto-applied") : ""}</span>
         ) : !allowed ? <span className="text-sm font-semibold">{d ? labels[d] : "Pending couple approval"}</span>
         : d ? (<>
-          <span className="mr-auto text-sm font-semibold">{labels[d]}{d === "changes_requested" ? " · waiting for the planner to revise" : ""}</span>
-          <Button variant="ghost" size="sm" disabled={busy} onClick={() => decide("pending")}>Undo</Button>
+          <span className="mr-auto text-sm font-semibold">{labels[d]}{d === "changes_requested" ? " · waiting for the planner to revise" : d === "approved" ? (p.appliedVersion ? " · applied to the schedule" : " · decision recorded, not auto-applied (no date change in this request)") : ""}</span>
+          {!p.appliedVersion && <Button variant="ghost" size="sm" disabled={busy} onClick={() => decide("pending")}>Undo</Button>}
         </>) : !noting && (<>
           <Button variant="ghost" size="sm" className="rounded-full" disabled={busy} onClick={() => decide("rejected")}><X className="mr-1 h-4 w-4" />Reject</Button>
           <Button variant="outline" size="sm" className="rounded-full" disabled={busy} onClick={() => setNoting(true)}><MessageSquare className="mr-1 h-4 w-4" />Request change</Button>
-          <Button size="sm" className="rounded-full" disabled={busy} onClick={() => decide("approved")}><Check className="mr-1 h-4 w-4" />Approve</Button>
+          {p.change
+            ? <Button asChild size="sm" className="rounded-full"><Link to="/replan/$id" params={{ id: p.change.taskKey }} search={{ date: p.change.newDate, proposal: p.id }}><Check className="mr-1 h-4 w-4" />Review & apply</Link></Button>
+            : <Button size="sm" className="rounded-full" disabled={busy} onClick={() => decide("approved")}><Check className="mr-1 h-4 w-4" />Approve</Button>}
         </>)}
       </div>
     </Panel>

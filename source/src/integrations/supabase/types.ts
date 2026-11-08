@@ -320,6 +320,9 @@ export type Database = {
       }
       planner_proposals: {
         Row: {
+          applied_version: number | null
+          change_new_date: string | null
+          change_task_key: string | null
           decision_note: string | null
           revision: number
           affects: string[]
@@ -338,6 +341,9 @@ export type Database = {
           wedding_id: string
         }
         Insert: {
+          applied_version?: number | null
+          change_new_date?: string | null
+          change_task_key?: string | null
           decision_note?: string | null
           revision?: number
           affects: string[]
@@ -356,6 +362,9 @@ export type Database = {
           wedding_id: string
         }
         Update: {
+          applied_version?: number | null
+          change_new_date?: string | null
+          change_task_key?: string | null
           decision_note?: string | null
           revision?: number
           affects?: string[]
@@ -704,6 +713,7 @@ export type Database = {
         Returns: Json
       }
       apply_schedule_change: { Args: { p: Json }; Returns: Json }
+      set_task_done: { Args: { p_wedding: string; p_task_key: string; p_done: boolean; p_actor: string }; Returns: Json }
       create_wedding_with_plan: { Args: { p: Json }; Returns: Json }
       is_wedding_member: { Args: { target_wedding: string }; Returns: boolean }
       my_membership: {

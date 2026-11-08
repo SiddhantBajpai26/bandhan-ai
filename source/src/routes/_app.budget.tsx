@@ -3,6 +3,7 @@ import { PageHeader, Panel } from "@/components/wedflow/status";
 import { budget, wedding } from "@/data/wedding";
 import { inr, inrShort } from "@/lib/format";
 import { appHead } from "@/lib/meta";
+import { usePlan } from "@/data/store";
 import { useDemo } from "@/data/store";
 
 export const Route = createFileRoute("/_app/budget")({
@@ -11,6 +12,7 @@ export const Route = createFileRoute("/_app/budget")({
 });
 
 function Budget() {
+  const { wedding } = usePlan();
   const { role } = useDemo();
   const est = budget.reduce((a, b) => a + b.estimated, 0);
   const com = budget.reduce((a, b) => a + b.committed, 0);
@@ -18,7 +20,7 @@ function Budget() {
   const tiles = [["Total budget", wedding.budget], ["Estimated", est], ["Committed", com], ["Paid", paid], ["Remaining", wedding.budget - com]] as const;
   return (
     <div>
-      <PageHeader title="Budget" subtitle={role === "Planner" ? "₹32,00,000 across five events · Read only. Budget decisions stay with Priya & Rahul." : "₹32,00,000 across five events"} />
+      <PageHeader title="Budget" subtitle={role === "Planner" ? `${inr(wedding.budget)} total budget · Read only. Budget decisions stay with ${wedding.coupleNames}.` : `${inr(wedding.budget)} total budget`} />
       <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-5">
         {tiles.map(([k, v]) => <Panel key={k} className="p-4"><p className="text-xs text-muted-foreground">{k}</p><p className="font-serif text-3xl font-semibold">{inrShort(v)}</p></Panel>)}
       </div>

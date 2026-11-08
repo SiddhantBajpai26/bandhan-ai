@@ -9,7 +9,7 @@ One phase per prompt. Each phase ends with a report and a `MEMORY.md` update. Ph
 | 2 | C | Engine & plan | ✅ Done 2026-11-07 (browser-checked by Siddhant) |
 | 3 | D | Change & approval | ✅ Done 2026-11-07 (browser-checked by Siddhant) |
 | 4 | — | AI (Gemini) + follow-ups (planner AI, AI messages, shared requests, revisions) | ✅ Done 2026-11-08 (browser-checked by Siddhant) |
-| 5 | F | Supporting screens + test checkout | — |
+| 5 | — | Collaboration & messages (permissions, completion, applied proposals) | 🟡 Code done + tested 2026-11-08; awaiting Siddhant's browser check |
 | 6 | G | QA + deployment | — |
 
 ## 0 — Study + baseline ✅

@@ -18,7 +18,7 @@ import { vendors } from "@/data/wedding";
 import { appHead } from "@/lib/meta";
 
 export const Route = createFileRoute("/_app/events")({
-  head: appHead("Events", "Dates, venues, guest estimates and linked tasks and vendors for Priya & Rahul’s five wedding events."),
+  head: appHead("Events", "Dates, venues, guest estimates and linked tasks and vendors for each wedding event."),
   component: EventsPage,
 });
 
@@ -90,7 +90,7 @@ function EventDetail({ event }: { event: WeddingEvent }) {
     setError(problem);
     if (problem) return;
     setEditing(false);
-    toast.success(`${event.name} details saved`);
+    toast.success(`${event.name} details saved on this device`, { description: "Shared event editing isn't connected yet, so others won't see this change." });
   }
   return (
     <DialogContent className="max-h-[90dvh] w-[calc(100%-2rem)] max-w-2xl overflow-y-auto">

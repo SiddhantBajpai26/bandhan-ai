@@ -71,6 +71,13 @@
       "when": 1794120000000,
       "tag": "0009_proposal_revisions",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1794130000000,
+      "tag": "0010_completion_and_applied_proposals",
+      "breakpoints": true
     }
   ]
 }

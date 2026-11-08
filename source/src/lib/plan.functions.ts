@@ -82,3 +82,11 @@ export const revisePlannerProposal = createServerFn({ method: "POST" })
     const { admin, auth, plan } = await ctx();
     return plan.revisePlannerProposal(admin, auth, data);
   });
+
+/** Mark a task done / reopen it. The database enforces: couple any task, others only their own. */
+export const setTaskDone = createServerFn({ method: "POST" })
+  .validator((data: unknown) => data)
+  .handler(async ({ data }) => {
+    const { admin, auth, plan } = await ctx();
+    return plan.setTaskDone(admin, auth, data);
+  });

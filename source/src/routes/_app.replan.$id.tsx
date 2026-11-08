@@ -22,7 +22,8 @@ const plusDays = (d: string, n: number) => format(addDays(parseISO(d), n), "yyyy
 
 // /replan/<task key>?date=<new date>: preview what that new date does. Nothing is saved until Approve.
 export const Route = createFileRoute("/_app/replan/$id")({
-  validateSearch: z.object({ date: z.string().optional() }),
+  // proposal=<id>: applying a planner request; approving also settles it (same transaction).
+  validateSearch: z.object({ date: z.string().optional(), proposal: z.string().uuid().optional() }),
   beforeLoad: ({ params, search, context }) => {
     const printing = context.plan.tasks.find((t) => t.id === printingDelay.taskId);
     // Old link to the scripted demo scenario → the same preview, now computed from the database.
@@ -41,11 +42,12 @@ export const Route = createFileRoute("/_app/replan/$id")({
 
 function Replan() {
   const { id } = Route.useParams();
-  const { date } = Route.useSearch();
+  const { date, proposal: proposalId } = Route.useSearch();
   const { auth, plan } = Route.useRouteContext();
   const navigate = useNavigate();
   const router = useRouter();
   const canApprove = auth.membership.role === "Couple" || auth.membership.role === "Partner";
+  const fromProposal = plan.proposals.find((p) => p.id === proposalId && p.status === "pending" && p.change?.taskKey === id && p.change?.newDate === date);
   const [optionId, setOptionId] = useState<string | null | undefined>(undefined);
   const [modifying, setModifying] = useState(false);
   const [mod, setMod] = useState<Record<string, number>>({});
@@ -88,7 +90,7 @@ function Replan() {
 
   const approve = async () => {
     setApproving(true);
-    const r = await approveTaskChange({ data: { ...input, optionId: change.optionId, expectedVersion: change.scheduleVersion } });
+    const r = await approveTaskChange({ data: { ...input, optionId: change.optionId, expectedVersion: change.scheduleVersion, ...(fromProposal ? { proposalId: fromProposal.id } : {}) } });
     setApproving(false);
     if (!r.ok) {
       toast.error(r.error);
@@ -111,6 +113,11 @@ function Replan() {
         <Link to="/tasks/$id" params={{ id }} className="hover:text-primary">{change.task.title}</Link><span>/</span><span>Change impact</span>
       </div>
 
+      {fromProposal && (
+        <div className="rounded-xl border border-gold/40 bg-gold/5 px-4 py-3 text-sm">
+          Applying {fromProposal.proposerName || "the planner"}'s request: <b>{fromProposal.title}</b>. Approving below moves the schedule and marks the request approved.
+        </div>
+      )}
       {/* 1. What changed */}
       <div className="rounded-3xl border bg-card p-6 shadow-soft md:p-8">
         <Step n={1} label="What changed" />

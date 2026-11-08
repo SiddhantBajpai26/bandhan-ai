@@ -4,7 +4,10 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/wedflow/DatePicker";
 import { Avatar, Panel, StatusBadge } from "@/components/wedflow/status";
-import { toggleTaskDone, useDemo, useOwner, usePlan, useSchedule } from "@/data/store";
+import { useDemo, useOwner, usePlan, useSchedule } from "@/data/store";
+import { setTaskDone } from "@/lib/plan.functions";
+import { useRouter } from "@tanstack/react-router";
+import { toast } from "sonner";
 import { canUpdateTask } from "@/data/planner";
 import { vendorById } from "@/data/wedding";
 import { fmtDate, fmtDateLong, slackLabel } from "@/lib/format";
@@ -31,12 +34,22 @@ function TaskDetail() {
   const t = schedule.find((x) => x.id === id);
   const owner = useOwner(t?.ownerId ?? "", t?.ownerName);
   const [newDate, setNewDate] = useState(isDemoWedding && id === "printing" && t?.due === "2026-12-10" ? "2026-12-17" : t?.due ?? "");
+  const router = useRouter();
+  const [saving, setSaving] = useState(false);
   if (!t) return <p className="p-8">Task not found. <Link to="/tasks" className="text-primary underline">Back to tasks</Link></p>;
   const vendor = vendorById(t.vendorId);
   const event = events.find((e) => e.id === t.eventId);
   const before = dependencies.filter((d) => d.to === id);
   const after = dependencies.filter((d) => d.from === id);
-  const done = demo.completed.includes(id);
+  const done = t.baseStatus === "done";
+  // The server enforces who may do this (couple: any task; others: their own).
+  const toggleDone = async () => {
+    setSaving(true);
+    const r = await setTaskDone({ data: { taskKey: id, done: !done } });
+    await router.invalidate();
+    setSaving(false);
+    if (!r.ok) toast.error(r.error);
+  };
   const canUpdate = canUpdateTask(demo.role, demo.personId, t);
 
   // Preview only: the impact page computes it on the server and nothing changes until approval.
@@ -93,8 +106,8 @@ function TaskDetail() {
             {demo.role === "Planner" && <Button asChild variant="outline" className="mt-2 w-full rounded-full"><Link to="/planner" hash="requests" search={{ task: id }}>Raise an approval request</Link></Button>}
           </Panel>
           {canUpdate && <Panel>
-            <Button variant={done ? "secondary" : "outline"} className="w-full rounded-full" onClick={() => toggleTaskDone(id)}>
-              <CheckCircle2 className="mr-1 h-4 w-4" />{done || t.baseStatus === "done" ? "Marked done" : "Mark as done"}
+            <Button variant={done ? "secondary" : "outline"} className="w-full rounded-full" disabled={saving} onClick={toggleDone}>
+              <CheckCircle2 className="mr-1 h-4 w-4" />{done ? "Done · reopen task" : "Mark as done"}
             </Button>
           </Panel>}
         </div>

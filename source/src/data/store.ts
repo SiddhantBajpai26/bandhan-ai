@@ -4,7 +4,7 @@ import { useRouteContext } from "@tanstack/react-router";
 import { computeSchedule } from "./engine";
 import { dependencies, printingDelay, tasks } from "./wedding";
 import { resolveEvents, validateEventDetails, type EventDetails } from "./events";
-import { canUpdateTask, demoAccounts, type DemoAccount } from "./planner";
+import { demoAccounts, type DemoAccount } from "./planner";
 
 export interface DemoState {
   userName: string;
@@ -13,7 +13,6 @@ export interface DemoState {
   accounts: DemoAccount[];
   role: "Couple" | "Family" | "Planner";
   planDecisions: Record<string, "accepted" | "rejected">;
-  completed: string[];
   eventEdits: Record<string, EventDetails>;
 }
 
@@ -25,7 +24,6 @@ const initial: DemoState = {
   accounts: demoAccounts,
   role: "Couple",
   planDecisions: {},
-  completed: [],
   eventEdits: {},
 };
 
@@ -68,12 +66,6 @@ export function loginDemo(account: DemoAccount) {
 export function registerDemo(account: DemoAccount) {
   setDemo((s) => ({ accounts: [...s.accounts.filter((a) => a.email !== account.email), account] }));
   loginDemo(account);
-}
-export function toggleTaskDone(id: string) {
-  const s = getDemo();
-  const task = tasks.find((t) => t.id === id);
-  if (!task || !canUpdateTask(s.role, s.personId, task) || task.baseStatus === "done") return;
-  setDemo({ completed: s.completed.includes(id) ? s.completed.filter((x) => x !== id) : [...s.completed, id] });
 }
 
 function subscribe(l: () => void) {
@@ -122,13 +114,7 @@ export function saveEventDetails(id: string, details: EventDetails) {
 
 /** The wedding's current schedule, computed by the engine on the server with the page data. */
 export function useSchedule() {
-  const { completed } = useDemo();
-  const plan = usePlan();
-  // ponytail: task completion still lives in the demo store until collaboration (Phase 4) persists it.
-  return useMemo(
-    () => plan.schedule.map((t) => (completed.includes(t.id) ? { ...t, status: "Done" as const } : t)),
-    [plan.schedule, completed],
-  );
+  return usePlan().schedule;
 }
 
 export function useImpactPreview() {

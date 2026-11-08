@@ -10,8 +10,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { AiLabel, PageHeader, Panel, StatusBadge } from "@/components/wedflow/status";
 import { AiUsage } from "@/components/wedflow/AiUsage";
 import { draftPlannerRequest, getPlannerBriefing } from "@/lib/ai.functions";
-import { toggleTaskDone, useDemo, usePlan, useSchedule } from "@/data/store";
-import { revisePlannerProposal, submitPlannerProposal } from "@/lib/plan.functions";
+import { useDemo, usePlan, useSchedule } from "@/data/store";
+import { revisePlannerProposal, setTaskDone, submitPlannerProposal } from "@/lib/plan.functions";
 import { vendorById, vendors } from "@/data/wedding";
 import { daysFromToday, fmtDate, inr } from "@/lib/format";
 import { appHead } from "@/lib/meta";
@@ -22,7 +22,7 @@ export const Route = createFileRoute("/_app/planner")({
   // Arriving from a change preview pre-fills the request: /planner?task=rsvp&date=2027-01-20#requests
   // ?revise=<id> opens a request the couple sent back, ready to edit and resend.
   validateSearch: z.object({ task: z.string().max(64).optional(), date: z.string().max(10).optional(), revise: z.string().max(64).optional() }),
-  head: appHead("Planner workspace", "Meera's operational workspace for Priya and Rahul: owned tasks, approval requests, wedding graph and vendors."),
+  head: appHead("Planner workspace", "The planner's workspace: owned tasks, approval requests, wedding graph and vendors."),
   component: Planner,
 });
 
@@ -37,7 +37,16 @@ function Planner() {
   const [error, setError] = useState("");
   const [drafting, setDrafting] = useState(false);
   const [drafted, setDrafted] = useState(false);
-  const mine = schedule.filter((t) => t.ownerId === (demo.personId || "meera") && t.baseStatus !== "done");
+  const mine = schedule.filter((t) => t.ownerId === (demo.personId || "meera"));
+  // Optional concrete change: "move <task> to <date>". Approved through the impact preview, it moves the schedule.
+  const [changeTask, setChangeTask] = useState("");
+  const [changeDate, setChangeDate] = useState("");
+  const change = changeTask && changeDate ? { taskKey: changeTask, newDate: changeDate } : null;
+  const toggleDone = async (taskKey: string, done: boolean) => {
+    const r = await setTaskDone({ data: { taskKey, done } });
+    await router.invalidate();
+    if (!r.ok) toast.error(r.error);
+  };
   const queryClient = useQueryClient();
   const { task: prefillTask, date: prefillDate, revise: reviseId } = Route.useSearch();
   const navigate = Route.useNavigate();
@@ -58,6 +67,8 @@ function Planner() {
     setTitle(revising.title);
     setDetail(revising.detail);
     setAffects(revising.affects);
+    setChangeTask(revising.change?.taskKey ?? "");
+    setChangeDate(revising.change?.newDate ?? "");
     setDrafted(false);
     document.getElementById("requests")?.scrollIntoView({ behavior: "smooth" });
   }, [revising?.id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -66,7 +77,11 @@ function Planner() {
     const t = plan.tasks.find((x) => x.id === prefillTask);
     if (!t) return;
     setAffects([t.id]);
-    if (prefillDate) setTitle(`Move “${t.title}” to ${fmtDate(prefillDate)}`);
+    if (prefillDate) {
+      setTitle(`Move “${t.title}” to ${fmtDate(prefillDate)}`);
+      setChangeTask(t.id);
+      setChangeDate(prefillDate);
+    }
   }, [prefillTask, prefillDate, plan.tasks]);
 
   // Gemini turns her rough one-liner into a clear request. It only fills the form; she reviews and sends.
@@ -96,13 +111,13 @@ function Planner() {
     e.preventDefault();
     setSending(true);
     const r = revising
-      ? await revisePlannerProposal({ data: { id: revising.id, title, detail, affects } })
-      : await submitPlannerProposal({ data: { title, detail, affects } });
+      ? await revisePlannerProposal({ data: { id: revising.id, title, detail, affects, change } })
+      : await submitPlannerProposal({ data: { title, detail, affects, change } });
     setSending(false);
     if (!r.ok) { setError(r.error); return; }
     if (revising) void navigate({ search: {}, hash: "requests" });
     await router.invalidate();
-    setTitle(""); setDetail(""); setAffects([]); setError(""); setDrafted(false);
+    setTitle(""); setDetail(""); setAffects([]); setError(""); setDrafted(false); setChangeTask(""); setChangeDate("");
     toast.success(revising ? `Revised request sent back to ${wedding.coupleNames}` : `Sent to ${wedding.coupleNames} for approval`);
   };
   return (
@@ -140,7 +155,7 @@ function Planner() {
         {mine.map((t) => (
           <div key={t.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 rounded-lg border bg-card p-5 sm:flex sm:justify-between">
             <div className="min-w-0"><Link to="/tasks/$id" params={{ id: t.id }} className="font-semibold text-primary hover:underline">{t.title}</Link><p className="mt-1 text-sm text-muted-foreground">Due {fmtDate(t.newDue)}{vendorById(t.vendorId)?.name ? ` · ${vendorById(t.vendorId)?.name}` : ""}</p><div className="mt-2"><StatusBadge status={t.status} /></div></div>
-            <Button variant={t.status === "Done" ? "secondary" : "outline"} onClick={() => toggleTaskDone(t.id)} className="shrink-0"><CheckCircle2 />{t.status === "Done" ? "Reopen task" : "Mark as done"}</Button>
+            <Button variant={t.status === "Done" ? "secondary" : "outline"} onClick={() => toggleDone(t.id, t.status !== "Done")} className="shrink-0"><CheckCircle2 />{t.status === "Done" ? "Reopen task" : "Mark as done"}</Button>
           </div>
         ))}
       </section>
@@ -158,6 +173,15 @@ function Planner() {
           <div><Label htmlFor="proposal-title">One-line description</Label><Input id="proposal-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="What would you like to change?" className="mt-2 bg-card" required maxLength={160} /></div>
           <div><Label htmlFor="proposal-rationale">Rationale</Label><Textarea id="proposal-rationale" value={detail} onChange={(e) => setDetail(e.target.value)} placeholder="Why is this change needed?" className="mt-2 bg-card" required maxLength={1500} /></div>
           <fieldset><legend className="text-sm font-medium">What it affects</legend><div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{plan.tasks.filter((t) => t.baseStatus !== "done").map((t) => <label key={t.id} className="flex items-start gap-2 text-sm"><input type="checkbox" checked={affects.includes(t.id)} onChange={(e) => setAffects((ids) => e.target.checked ? [...ids, t.id] : ids.filter((id) => id !== t.id))} className="mt-1 accent-primary" />{t.title}</label>)}</div></fieldset>
+          <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_200px]">
+            <div><Label htmlFor="change-task">Date change (optional)</Label>
+              <select id="change-task" value={changeTask} onChange={(e) => setChangeTask(e.target.value)} className="mt-2 h-10 w-full rounded-md border bg-card px-3 text-sm">
+                <option value="">No date change, just a decision</option>
+                {plan.tasks.filter((t) => t.baseStatus !== "done").map((t) => <option key={t.id} value={t.id}>Move “{t.title}”</option>)}
+              </select></div>
+            <div><Label htmlFor="change-date">to</Label><Input id="change-date" type="date" value={changeDate} disabled={!changeTask} onChange={(e) => setChangeDate(e.target.value)} className="mt-2 bg-card" /></div>
+          </div>
+          {change && <p className="text-xs text-muted-foreground">If {wedding.coupleNames} approve, the schedule really moves (they'll see the calculated impact first).</p>}
           {drafted && <p className="text-xs text-muted-foreground"><Sparkles className="mr-1 inline h-3.5 w-3.5 text-gold" />{revising ? "Revised by Bandhan AI to answer the couple's note." : "Drafted by Bandhan AI."} Review and edit before sending. Nothing is sent until you click Send.</p>}
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           <div className="flex flex-wrap gap-2">
@@ -170,7 +194,7 @@ function Planner() {
       </section>
       <section className="border-t pt-7">
         <div className="flex items-center gap-2"><Network className="h-5 w-5 text-gold" /><h2 className="text-xl font-semibold">Wedding graph</h2></div>
-        <p className="mt-2 text-sm text-muted-foreground">The same graph Priya & Rahul see. View impact; send changes through an approval request.</p>
+        <p className="mt-2 text-sm text-muted-foreground">The same graph {wedding.coupleNames} see. View impact; send changes through an approval request.</p>
         <Button asChild variant="outline" className="mt-4"><Link to="/graph">View wedding graph <ArrowRight /></Link></Button>
         <Button asChild variant="ghost" className="mt-4"><Link to="/budget">View budget · Read only</Link></Button>
       </section>

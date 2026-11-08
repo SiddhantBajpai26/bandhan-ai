@@ -13,7 +13,7 @@ import { daysFromToday, fmtDate, inrShort } from "@/lib/format";
 import { appHead } from "@/lib/meta";
 
 export const Route = createFileRoute("/_app/dashboard")({
-  head: appHead("Dashboard", "Wedding countdown, AI briefing, risk alerts and recommended actions for Priya & Rahul."),
+  head: appHead("Dashboard", "Wedding countdown, AI briefing, risk alerts and recommended actions."),
   component: Dashboard,
 });
 

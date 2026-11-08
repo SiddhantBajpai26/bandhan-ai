@@ -32,7 +32,8 @@ const pos: Record<string, [number, number] | undefined> = {
 
 function GraphPage() {
   const schedule = useSchedule();
-  const { dependencies, tasks } = usePlan();
+  const plan = usePlan();
+  const { dependencies, tasks } = plan;
   const printingTask = tasks.find((t) => t.id === printingDelay.taskId);
   const demo = useDemo();
   const navigate = useNavigate();
@@ -55,7 +56,7 @@ function GraphPage() {
     <div>
       <PageHeader
         title="Dependency graph"
-        subtitle={demo.role === "Planner" ? "Same graph the couple sees. View impact; changes need Priya & Rahul’s approval." : "Confirmed dependencies across your plan. Click any task to open it."}
+        subtitle={demo.role === "Planner" ? `Same graph the couple sees. View impact; changes need ${plan.wedding.coupleNames}’s approval.` : "Confirmed dependencies across your plan. Click any task to open it."}
         actions={
           demo.role === "Planner" ? (
             <Button asChild className="rounded-full"><Link to="/planner" hash="requests">Request a change <ArrowRight className="ml-1 h-4 w-4" /></Link></Button>

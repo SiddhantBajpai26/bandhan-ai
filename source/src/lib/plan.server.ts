@@ -43,7 +43,7 @@ export interface PlanData {
 }
 
 export type ProposalStatus = "pending" | "approved" | "rejected" | "changes_requested";
-export interface ProposalRecord { id: string; title: string; detail: string; affects: string[]; proposedBy: string; proposerName: string; submitted: string; status: ProposalStatus; decidedAt: string | null; note: string | null; revision: number }
+export interface ProposalRecord { id: string; title: string; detail: string; affects: string[]; proposedBy: string; proposerName: string; submitted: string; status: ProposalStatus; decidedAt: string | null; note: string | null; revision: number; change: { taskKey: string; newDate: string } | null; appliedVersion: number | null }
 
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).map((w) => w[0]).join("").slice(0, 2).toUpperCase() || "?";
 
@@ -116,6 +116,7 @@ export async function loadPlan(db: Db, weddingId: string): Promise<PlanData> {
     proposals: (props.data ?? []).map((p) => ({
       id: p.id, title: p.title, detail: p.detail, affects: p.affects, proposedBy: p.proposer_key, proposerName: p.proposer_name,
       submitted: p.submitted_on, status: p.status as ProposalStatus, decidedAt: p.decided_at, note: p.decision_note, revision: p.revision,
+      change: p.change_task_key && p.change_new_date ? { taskKey: p.change_task_key, newDate: p.change_new_date } : null, appliedVersion: p.applied_version,
     })),
   };
 }
@@ -126,7 +127,10 @@ export const proposalSchema = z.object({
   title: z.string().trim().min(1, "Add a one-line description.").max(160),
   detail: z.string().trim().min(1, "Add a rationale for the couple.").max(1500),
   affects: z.array(z.string().max(64)).min(1, "Choose at least one affected task.").max(20),
+  /** Optional concrete change ("move task X to date D") that, once approved, really moves the schedule. */
+  change: z.object({ taskKey: z.string().max(64), newDate: z.string().refine(isISODate, "Choose a valid date.") }).nullable().optional(),
 });
+const changeColumns = (c: { taskKey: string; newDate: string } | null | undefined) => ({ change_task_key: c?.taskKey ?? null, change_new_date: c?.newDate ?? null });
 
 /** Planner-only: a request the couple will decide on. Affected tasks must be real tasks of this wedding. */
 export async function submitPlannerProposal(admin: Db, auth: AuthContext | null, raw: unknown): Promise<Result<{ id: string }>> {
@@ -134,11 +138,11 @@ export async function submitPlannerProposal(admin: Db, auth: AuthContext | null,
   const p = proposalSchema.safeParse(raw);
   if (!p.success) return fail(p.error.issues[0]?.message ?? "Check your request.");
   const weddingId = auth.membership.weddingId;
-  const affects = [...new Set(p.data.affects)];
+  const affects = [...new Set([...p.data.affects, ...(p.data.change ? [p.data.change.taskKey] : [])])];
   const { data: known } = await admin.from("tasks").select("key").eq("wedding_id", weddingId).in("key", affects);
   if ((known?.length ?? 0) !== affects.length) return fail("Choose tasks from this wedding's plan.");
   const { data, error } = await admin.from("planner_proposals").insert({
-    wedding_id: weddingId, title: p.data.title, detail: p.data.detail, affects, proposed_by: auth.userId,
+    wedding_id: weddingId, title: p.data.title, detail: p.data.detail, affects, proposed_by: auth.userId, ...changeColumns(p.data.change),
     proposer_key: auth.membership.personKey ?? "", proposer_name: auth.membership.displayName || auth.fullName,
   }).select("id").single();
   if (error || !data) return fail("Couldn't send your request. Please try again.");
@@ -158,6 +162,10 @@ export async function decidePlannerProposal(admin: Db, auth: AuthContext | null,
   const p = proposalDecisionSchema.safeParse(raw);
   if (!p.success) return fail(p.error.issues[0]?.message ?? "Invalid decision.");
   const pending = p.data.decision === "pending";
+  if (p.data.decision === "approved") {
+    const { data: row } = await admin.from("planner_proposals").select("change_task_key").eq("id", p.data.id).eq("wedding_id", auth.membership.weddingId).maybeSingle();
+    if (row?.change_task_key) return fail("This request changes a date. Review its impact and approve it there, so the schedule really updates.");
+  }
   const { data } = await admin.from("planner_proposals").update({
     status: p.data.decision, decided_by: pending ? null : auth.userId, decided_at: pending ? null : new Date().toISOString(), updated_at: new Date().toISOString(),
     // Undo keeps the earlier note for context; a new decision replaces it.
@@ -179,12 +187,12 @@ export async function revisePlannerProposal(admin: Db, auth: AuthContext | null,
   const { data: current } = await admin.from("planner_proposals").select("status, revision").eq("id", p.data.id).eq("wedding_id", weddingId).maybeSingle();
   if (!current) return fail("That request isn't part of your wedding.");
   if (current.status !== "changes_requested") return fail("Only requests the couple sent back for changes can be revised.");
-  const affects = [...new Set(p.data.affects)];
+  const affects = [...new Set([...p.data.affects, ...(p.data.change ? [p.data.change.taskKey] : [])])];
   const { data: known } = await admin.from("tasks").select("key").eq("wedding_id", weddingId).in("key", affects);
   if ((known?.length ?? 0) !== affects.length) return fail("Choose tasks from this wedding's plan.");
   // Status guard in the update itself, so a revise racing a couple's decision can't overwrite it.
   const { data } = await admin.from("planner_proposals").update({
-    title: p.data.title, detail: p.data.detail, affects, status: "pending", revision: current.revision + 1,
+    title: p.data.title, detail: p.data.detail, affects, ...changeColumns(p.data.change), status: "pending", revision: current.revision + 1,
     decided_by: null, decided_at: null, submitted_on: new Date().toISOString().slice(0, 10), updated_at: new Date().toISOString(),
   }).eq("id", p.data.id).eq("wedding_id", weddingId).eq("status", "changes_requested").select("revision");
   if (!data?.length) return fail("The couple changed this request while you were editing. Refresh and try again.");
@@ -277,12 +285,13 @@ export async function previewTaskChange(db: Db, weddingId: string, raw: unknown)
   return r.ok ? { ok: true, change: r.change } : r;
 }
 
-export const approveSchema = changeSchema.extend({ expectedVersion: z.number().int().min(1) });
+export const approveSchema = changeSchema.extend({ expectedVersion: z.number().int().min(1), proposalId: z.string().uuid().optional() });
 
 const APPROVE_ERRORS: Record<string, string> = {
   STALE_VERSION: "The schedule changed since you previewed this (someone else approved a change). Review the new impact and approve again.",
   FORBIDDEN: "Only the couple can approve schedule changes.",
   UNKNOWN_TASK: "The plan changed while you were approving. Review the impact again.",
+  PROPOSAL_MISMATCH: "This doesn't match the planner's request any more (it was changed or already decided). Open it again from Approvals.",
 };
 
 /** Couple-only. Recomputes on the server, refuses stale previews, applies atomically and audits. */
@@ -307,7 +316,7 @@ export async function approveTaskChange(admin: Db, db: Db, auth: AuthContext | n
   const { data, error } = await admin.rpc("apply_schedule_change", {
     p: {
       weddingId: auth.membership.weddingId, actorId: auth.userId, expectedVersion: parsed.data.expectedVersion,
-      taskKey: change.task.key, updates: updates.updates, removedEdges: updates.removedEdges,
+      taskKey: change.task.key, updates: updates.updates, removedEdges: updates.removedEdges, proposalId: parsed.data.proposalId ?? null,
       audit: {
         taskTitle: change.task.title, from: change.task.due, to: change.task.newDate, delayDays: change.delayDays,
         optionId: option?.id ?? null, optionTitle: option?.title ?? null, adjustments: r.adjustments, modified: change.modified,
@@ -504,4 +513,17 @@ export async function activatePlan(admin: Db, auth: AuthContext | null): Promise
   const { data, error: rpcError } = await admin.rpc("activate_plan", { p_generation: draft.id, p_actor: auth.userId });
   if (rpcError) return fail(ACTIVATE_ERRORS[rpcError.message] ?? "Couldn't activate your plan. Please try again.");
   return { ok: true, ...(data as { tasks: number; dependencies: number; skippedDependencies: number }) };
+}
+
+// ---------- Task completion (couple: any task; planner/family: own tasks), enforced in the database ----------
+
+export const taskDoneSchema = z.object({ taskKey: z.string().min(1).max(64), done: z.boolean() });
+
+export async function setTaskDone(admin: Db, auth: AuthContext | null, raw: unknown): Promise<Result<{ scheduleVersion: number }>> {
+  if (!auth?.membership) return fail("Please sign in again.");
+  const p = taskDoneSchema.safeParse(raw);
+  if (!p.success) return fail("Invalid task update.");
+  const { data, error } = await admin.rpc("set_task_done", { p_wedding: auth.membership.weddingId, p_task_key: p.data.taskKey, p_done: p.data.done, p_actor: auth.userId });
+  if (error) return fail(error.message === "FORBIDDEN" ? "You can only mark your own tasks as done." : error.message === "UNKNOWN_TASK" ? "That task isn't part of your plan." : "Couldn't update the task. Please try again.");
+  return { ok: true, scheduleVersion: (data as { scheduleVersion: number }).scheduleVersion };
 }
