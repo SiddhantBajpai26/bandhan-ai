@@ -12,7 +12,6 @@ import { AiUsage } from "@/components/wedflow/AiUsage";
 import { draftPlannerRequest, getPlannerBriefing } from "@/lib/ai.functions";
 import { useDemo, usePlan, useSchedule } from "@/data/store";
 import { revisePlannerProposal, setTaskDone, submitPlannerProposal } from "@/lib/plan.functions";
-import { vendorById, vendors } from "@/data/wedding";
 import { daysFromToday, fmtDate, inr } from "@/lib/format";
 import { appHead } from "@/lib/meta";
 import { toast } from "sonner";
@@ -30,7 +29,8 @@ function Planner() {
   const demo = useDemo();
   const schedule = useSchedule();
   const plan = usePlan();
-  const { wedding } = plan;
+  const { wedding, vendors } = plan;
+  const vendorById = (k?: string) => vendors.find((v) => v.id === k);
   const [title, setTitle] = useState("");
   const [detail, setDetail] = useState("");
   const [affects, setAffects] = useState<string[]>([]);

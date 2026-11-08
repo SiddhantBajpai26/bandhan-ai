@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { ImpactCascade } from "@/components/wedflow/ImpactCascade";
 import { AiLabel, Panel, StatusBadge } from "@/components/wedflow/status";
 import { isISODate } from "@/data/engine";
-import { printingDelay, vendorById } from "@/data/wedding";
+import { printingDelay } from "@/data/wedding";
 import { fmtDate, slackLabel } from "@/lib/format";
 import { appHead } from "@/lib/meta";
 import { approveTaskChange, previewTaskChange } from "@/lib/plan.functions";
@@ -85,7 +85,7 @@ function Replan() {
   const atRisk = change.impact.filter((t) => t.status === "At Risk").length;
   const moved = change.impact.filter((t) => t.id !== id && t.shiftDays > 0).length;
   const compare = change.preview.filter((t) => t.id !== id && (t.shiftDays > 0 || t.newDeadline !== t.deadline));
-  const who = vendorById(change.task.vendorId ?? undefined)?.name ?? change.task.ownerName;
+  const who = plan.vendors.find((v) => v.id === change.task.vendorId)?.name ?? change.task.ownerName;
   const delayText = change.delayDays === 0 ? "keeps its date" : change.delayDays > 0 ? `delayed by ${change.delayDays} day${change.delayDays === 1 ? "" : "s"}` : `${-change.delayDays} day${change.delayDays === -1 ? "" : "s"} earlier`;
 
   const approve = async () => {

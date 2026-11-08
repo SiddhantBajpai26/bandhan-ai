@@ -14,7 +14,6 @@ import { PageHeader, Panel, StatusBadge } from "@/components/wedflow/status";
 import { tasksForEvent, timeSlots, venueAreas, vendorsForEvent, type EventDetails } from "@/data/events";
 import { saveEventDetails, useEvents, usePlan, useSchedule } from "@/data/store";
 import type { WeddingEvent } from "@/data/types";
-import { vendors } from "@/data/wedding";
 import { appHead } from "@/lib/meta";
 
 export const Route = createFileRoute("/_app/events")({
@@ -38,7 +37,7 @@ function EventSymbol({ id }: { id: string }) {
 
 function EventsPage() {
   const events = useEvents();
-  const { wedding } = usePlan();
+  const { wedding, vendors } = usePlan();
   const schedule = useSchedule();
   const [selected, setSelected] = useState<string | null>(null);
   const event = events.find((item) => item.id === selected);
@@ -82,7 +81,7 @@ function EventDetail({ event }: { event: WeddingEvent }) {
   const [draft, setDraft] = useState<EventDetails>(event);
   const [error, setError] = useState<string>();
   const schedule = useSchedule();
-  const { wedding } = usePlan();
+  const { wedding, vendors } = usePlan();
   const linkedTasks = tasksForEvent(schedule, event.id);
   const linkedVendors = vendorsForEvent(vendors, event.id);
   function save() {

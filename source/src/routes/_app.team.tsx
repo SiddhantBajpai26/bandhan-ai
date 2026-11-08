@@ -1,7 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Avatar, PageHeader, Panel, StatusBadge } from "@/components/wedflow/status";
 import { usePlan, useSchedule } from "@/data/store";
-import { vendors } from "@/data/wedding";
 import { appHead } from "@/lib/meta";
 
 export const Route = createFileRoute("/_app/team")({
@@ -11,7 +10,7 @@ export const Route = createFileRoute("/_app/team")({
 
 function Team() {
   const schedule = useSchedule();
-  const { people, wedding } = usePlan();
+  const { people, wedding, vendors } = usePlan();
   return (
     <div>
       <PageHeader title="Team" subtitle={`Who owns what across ${wedding.coupleNames}'s wedding`} />

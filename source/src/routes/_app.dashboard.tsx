@@ -7,7 +7,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useDemo, useEvents, usePlan, useSchedule } from "@/data/store";
 import { getBriefing } from "@/lib/ai.functions";
 import { AiUsage } from "@/components/wedflow/AiUsage";
-import { budget, guestSummary, printingDelay, vendors } from "@/data/wedding";
+import { printingDelay } from "@/data/wedding";
+import { budgetTotals, guestTotals } from "@/data/records";
 import { addDays, format, parseISO } from "date-fns";
 import { daysFromToday, fmtDate, inrShort } from "@/lib/format";
 import { appHead } from "@/lib/meta";
@@ -21,7 +22,8 @@ function Dashboard() {
   const events = useEvents();
   const demo = useDemo();
   const schedule = useSchedule();
-  const { wedding, lastChange, isDemoWedding, tasks, people, scheduleVersion } = usePlan();
+  const { wedding, lastChange, isDemoWedding, tasks, people, scheduleVersion, vendors, guests, budget } = usePlan();
+  const guestSummary = guestTotals(guests);
   const queryClient = useQueryClient();
   const days = daysFromToday(wedding.weddingDate);
   const open = schedule.filter((t) => t.status !== "Done");
@@ -33,8 +35,7 @@ function Dashboard() {
   const resolved = !!lastChange;
   const printingTask = tasks.find((t) => t.id === printingDelay.taskId);
   const readiness = Math.round(((done + (resolved ? 0.5 : 0)) / schedule.length) * 100 + 18);
-  const committed = budget.reduce((a, b) => a + b.committed, 0);
-  const paid = budget.reduce((a, b) => a + b.paid, 0);
+  const { committed, paid } = budgetTotals(budget);
   const counts = (["On Track", "At Risk", "Delayed", "Blocked"] as const).map((s) => [s, schedule.filter((t) => t.status === s).length + (s === "At Risk" ? conflicts.length : 0)] as const);
 
   // AI briefing loads after the page; the computed numbers above never wait for it.
@@ -185,7 +186,7 @@ function Dashboard() {
 
       <div className="grid gap-4 sm:grid-cols-3">
         <SummaryTile to="/budget" icon={Wallet} label="Budget" value={inrShort(committed)} sub={`committed of ${inrShort(wedding.budget)} · ${inrShort(paid)} paid`} />
-        <SummaryTile to="/vendors" icon={Store} label="Vendors" value={`${vendors.filter((v) => v.status === "Booked").length}/${vendors.length}`} sub="booked · 1 contract pending" />
+        <SummaryTile to="/vendors" icon={Store} label="Vendors" value={`${vendors.filter((v) => v.status === "Booked").length}/${vendors.length}`} sub={`booked · ${vendors.filter((v) => v.status === "Contract sent").length} contract${vendors.filter((v) => v.status === "Contract sent").length === 1 ? "" : "s"} pending`} />
         <SummaryTile to="/guests" icon={Users} label="Guests" value={`${guestSummary.confirmed}`} sub={`confirmed · ${guestSummary.pending} pending of ${guestSummary.invited}`} />
       </div>
     </div>

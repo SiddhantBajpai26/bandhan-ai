@@ -9,7 +9,6 @@ import { setTaskDone } from "@/lib/plan.functions";
 import { useRouter } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { canUpdateTask } from "@/data/planner";
-import { vendorById } from "@/data/wedding";
 import { fmtDate, fmtDateLong, slackLabel } from "@/lib/format";
 import { appHead } from "@/lib/meta";
 
@@ -30,14 +29,14 @@ function TaskDetail() {
   const schedule = useSchedule();
   const demo = useDemo();
   const navigate = useNavigate();
-  const { dependencies, events, isDemoWedding, lastChange } = usePlan();
+  const { dependencies, events, isDemoWedding, lastChange, vendors } = usePlan();
   const t = schedule.find((x) => x.id === id);
   const owner = useOwner(t?.ownerId ?? "", t?.ownerName);
   const [newDate, setNewDate] = useState(isDemoWedding && id === "printing" && t?.due === "2026-12-10" ? "2026-12-17" : t?.due ?? "");
   const router = useRouter();
   const [saving, setSaving] = useState(false);
   if (!t) return <p className="p-8">Task not found. <Link to="/tasks" className="text-primary underline">Back to tasks</Link></p>;
-  const vendor = vendorById(t.vendorId);
+  const vendor = vendors.find((v) => v.id === t.vendorId);
   const event = events.find((e) => e.id === t.eventId);
   const before = dependencies.filter((d) => d.to === id);
   const after = dependencies.filter((d) => d.from === id);
