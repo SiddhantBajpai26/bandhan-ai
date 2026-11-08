@@ -3,11 +3,13 @@
 Paste or point to this at the start of every new chat. Update at the end of every phase. Newest first.
 
 ## Now
-- **Current phase:** 4 — AI. Code done + tested; awaiting Siddhant's browser check. Phase 5 NOT started.
-- **Migrate DB:** `cd source && npm run db:migrate`. **Seed (rebuilds the demo wedding):** `npm run seed:demo -- siddhant26bajpai@gmail.com siddhantbajpai2604@gmail.com` (runs with Bun). **Regenerate types** after migrations (Supabase connector `generate_typescript_types`, project `mjqznigdentxsxcyndly`).
-- **Git:** repo at project root, branch `main`, pushed to private GitHub repo https://github.com/SiddhantBajpai26/bandhan-ai (tags `phase-2` = phases 0–2, `phase-3`). Claude commits; Siddhant runs `git push --follow-tags` from his VS Code terminal (Claude's shell has no GitHub login).
-- **Run locally:** `cd source && npm run dev -- --port 8080` → http://localhost:8080
-- **Tests:** 141/141 (+1 opt-in real-Gemini test: `RUN_AI_LIVE=1 npx vitest run src/lib/ai.integration.test.ts`)
+- **Current phase:** 4 — AI (+ follow-ups added after the Phase 4 prompt: planner AI, free-tier usage line, AI follow-up messages, shared planner requests, request-change round trip). All code done + tested and committed; **awaiting Siddhant's final browser check + acceptance of Phase 4** → then tag `phase-4`. Phase 5 NOT started; Siddhant sends each phase as a "PHASE N OF 7" prompt (his numbering differs from PHASES.md rows).
+- **Waiting on Siddhant:** (1) browser check of follow-ups (`/message/<version>`) + request-change round trip; (2) `GEMINI_DAILY_LIMIT=<RPD for gemini-3.5-flash-lite>` in source/.env.local (from AI Studio rate limits) → then restart dev server; (3) `git push --follow-tags` (several commits ahead).
+- **Migrate DB:** `cd source && npm run db:migrate` (migrations 0000–0009 applied). **Seed (rebuilds the demo wedding, wipes its changes):** `npm run seed:demo -- siddhant26bajpai@gmail.com siddhantbajpai2604@gmail.com` (runs with Bun). **Regenerate/patch types** after migrations (Supabase connector `generate_typescript_types`, project `mjqznigdentxsxcyndly`; types.ts was hand-patched for 0004–0009).
+- **Git:** repo at project root, branch `main`, private GitHub https://github.com/SiddhantBajpai26/bandhan-ai (tags `phase-2` = phases 0–2, `phase-3`). Claude commits; Siddhant runs `git push --follow-tags` from his VS Code terminal (Claude's shell has no GitHub login; no brew/gh).
+- **Run locally:** `cd source && npm run dev -- --port 8080` → http://localhost:8080 (restart after editing .env.local).
+- **Tests:** 141/141 (`npx vitest run`; live suites need .env.local + dev server for HTTP parts; running them repeatedly within ~5 min hits Supabase's auth rate limit). Opt-in real Gemini: `RUN_AI_LIVE=1 npx vitest run src/lib/ai.integration.test.ts src/lib/messages.integration.test.ts`.
+- **Verify on real accounts without email:** mint a session with `admin.auth.admin.generateLink({type:"magiclink"})` + `verifyOtp` (pattern in src/test/live.ts); never send OTP emails in tests (built-in sender ≈2/hour).
 
 ## Built so far
 - 2026-11-08 — **Request-change round trip (bug fix):** "Changes requested" was a dead end for the planner. Migration 0009 adds `decision_note` + `revision`. Couple must write a note when requesting changes; planner sees it with **Revise and resend** (Approvals page + her history) → `/planner?revise=<id>` pre-fills the form → `revisePlannerProposal` (planner-only, only from changes_requested, status-guarded update) → pending as version N+1; couple sees the revision with the earlier note. Audited.
