@@ -79,7 +79,11 @@ export interface Vendor {
   category: string;
   contact: string;
   eventIds: string[];
-  status: "Booked" | "In discussion" | "Contract sent" | "Delivered";
+  status: "Booked" | "In discussion" | "Contract sent" | "Delivered" | "Cancelled";
+  /** Structured contact (real vendor records); `contact` stays the display string. */
+  contactName?: string;
+  phone?: string;
+  email?: string;
   deliverables: string[];
   paymentDue?: { amount: number; date: ISODate };
   notes: string;

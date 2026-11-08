@@ -4,7 +4,7 @@
 // Re-running rebuilds the demo wedding from scratch. Values come from src/data/wedding.ts, never retyped here.
 import { createClient } from "@supabase/supabase-js";
 import { buildPlanFromTemplate, OWNER_SLOTS, TEMPLATE_VERSION, type OwnerSlot } from "../src/data/plan-template.ts";
-import { events, people, plannerProposals, wedding } from "../src/data/wedding.ts";
+import { budget, events, guests, people, plannerProposals, vendors, wedding } from "../src/data/wedding.ts";
 
 const [priyaEmail, meeraEmail] = process.argv.slice(2).map((e) => e.trim().toLowerCase());
 const emailOk = (e?: string) => !!e && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
@@ -70,6 +70,18 @@ const seeded = await admin.from("planner_proposals").insert(plannerProposals.map
   proposer_key: "meera", proposer_name: people.find((x) => x.id === "meera")!.name, submitted_on: p.submitted,
 })));
 if (seeded.error) throw seeded.error;
+
+// Real vendor / guest / budget records for the demo (new weddings start empty).
+const recs = await Promise.all([
+  admin.from("vendors").insert(vendors.map((v) => {
+    const [contactName, phone] = v.contact.split("·").map((x) => x.trim());
+    return { wedding_id: weddingId, key: v.id, name: v.name, category: v.category, contact_name: contactName ?? "", phone: phone ?? "", status: v.status,
+      event_keys: v.eventIds, deliverables: v.deliverables, notes: v.notes, payment_amount_inr: v.paymentDue?.amount ?? null, payment_due: v.paymentDue?.date ?? null };
+  })),
+  admin.from("guests").insert(guests.map((g) => ({ wedding_id: weddingId, name: g.name, phone: g.phone, city: g.city, rsvp: g.rsvp, event_keys: g.events, groups: g.groups, party_size: g.partySize, notes: g.notes ?? "" }))),
+  admin.from("budget_lines").insert(budget.map((b, i) => ({ wedding_id: weddingId, category: b.category, estimated_inr: b.estimated, committed_inr: b.committed, paid_inr: b.paid, sort: i }))),
+]);
+for (const r of recs) if (r.error) throw r.error;
 
 for (const p of people) console.log(`✓ ${p.name} (${p.role})${logins[p.id] ? ` → ${logins[p.id]!.email}` : " — listed, no login"}`);
 console.log(`✓ Wedding "${wedding.coupleNames}" (id ${weddingId}): ${JSON.stringify(activated.data)}`);

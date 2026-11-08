@@ -114,6 +114,42 @@ export type Database = {
         }
         Relationships: []
       }
+      budget_lines: {
+        Row: {
+          category: string
+          committed_inr: number
+          created_at: string
+          estimated_inr: number
+          id: string
+          paid_inr: number
+          sort: number
+          updated_at: string
+          wedding_id: string
+        }
+        Insert: {
+          category: string
+          committed_inr?: number
+          created_at?: string
+          estimated_inr?: number
+          id?: string
+          paid_inr?: number
+          sort?: number
+          updated_at?: string
+          wedding_id: string
+        }
+        Update: {
+          category?: string
+          committed_inr?: number
+          created_at?: string
+          estimated_inr?: number
+          id?: string
+          paid_inr?: number
+          sort?: number
+          updated_at?: string
+          wedding_id?: string
+        }
+        Relationships: []
+      }
       contact_submissions: {
         Row: {
           created_at: string
@@ -251,6 +287,51 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      guests: {
+        Row: {
+          city: string
+          created_at: string
+          event_keys: string[]
+          groups: string[]
+          id: string
+          name: string
+          notes: string
+          party_size: number
+          phone: string
+          rsvp: string
+          updated_at: string
+          wedding_id: string
+        }
+        Insert: {
+          city?: string
+          created_at?: string
+          event_keys?: string[]
+          groups?: string[]
+          id?: string
+          name: string
+          notes?: string
+          party_size?: number
+          phone?: string
+          rsvp?: string
+          updated_at?: string
+          wedding_id: string
+        }
+        Update: {
+          city?: string
+          created_at?: string
+          event_keys?: string[]
+          groups?: string[]
+          id?: string
+          name?: string
+          notes?: string
+          party_size?: number
+          phone?: string
+          rsvp?: string
+          updated_at?: string
+          wedding_id?: string
+        }
+        Relationships: []
       }
       message_drafts: {
         Row: {
@@ -598,6 +679,63 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      vendors: {
+        Row: {
+          category: string
+          contact_name: string
+          created_at: string
+          deliverables: string[]
+          email: string
+          event_keys: string[]
+          id: string
+          key: string
+          name: string
+          notes: string
+          payment_amount_inr: number | null
+          payment_due: string | null
+          phone: string
+          status: string
+          updated_at: string
+          wedding_id: string
+        }
+        Insert: {
+          category?: string
+          contact_name?: string
+          created_at?: string
+          deliverables?: string[]
+          email?: string
+          event_keys?: string[]
+          id?: string
+          key: string
+          name: string
+          notes?: string
+          payment_amount_inr?: number | null
+          payment_due?: string | null
+          phone?: string
+          status?: string
+          updated_at?: string
+          wedding_id: string
+        }
+        Update: {
+          category?: string
+          contact_name?: string
+          created_at?: string
+          deliverables?: string[]
+          email?: string
+          event_keys?: string[]
+          id?: string
+          key?: string
+          name?: string
+          notes?: string
+          payment_amount_inr?: number | null
+          payment_due?: string | null
+          phone?: string
+          status?: string
+          updated_at?: string
+          wedding_id?: string
+        }
+        Relationships: []
       }
       wedding_memberships: {
         Row: {

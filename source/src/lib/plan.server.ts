@@ -8,7 +8,7 @@ import {
   buildPlanFromTemplate, EVENT_KEYS, TEMPLATE_VERSION,
   type OwnerSlot, type PlanItem, type ProposedEdge, type ProposedMilestone, type ProposedTask,
 } from "@/data/plan-template";
-import type { BaseStatus, Dependency, Person, Priority, RecoveryOption, Task, Wedding, WeddingEvent } from "@/data/types";
+import type { BaseStatus, BudgetLine, Dependency, Guest, Person, Priority, RecoveryOption, Task, Vendor, Wedding, WeddingEvent } from "@/data/types";
 import { affectedReasons, changeUpdates, delayFor, modifiedAdjustments, recoveryOptionsFor, toChangeOption, type ChangeOption } from "@/data/change";
 import type { OptionResult } from "@/data/ai-checks";
 import { printingDelay, wedding as demoWedding } from "@/data/wedding";
@@ -40,6 +40,10 @@ export interface PlanData {
   isDemoWedding: boolean;
   /** Planner approval requests + the couple's decisions, shared by everyone in the wedding (not Family). */
   proposals: ProposalRecord[];
+  /** Real wedding records (Phase 6). Empty for Family (RLS). */
+  vendors: Vendor[];
+  guests: Guest[];
+  budget: BudgetLine[];
 }
 
 export type ProposalStatus = "pending" | "approved" | "rejected" | "changes_requested";
@@ -49,7 +53,7 @@ const initials = (name: string) => name.split(/\s+/).filter(Boolean).map((w) => 
 
 /** Load everything the signed-in screens need. `db` must be the caller's own (RLS) client. */
 export async function loadPlan(db: Db, weddingId: string): Promise<PlanData> {
-  const [w, ev, tk, dp, mem, gen, audit, props] = await Promise.all([
+  const [w, ev, tk, dp, mem, gen, audit, props, vend, gst, bud] = await Promise.all([
     db.from("weddings").select("*").eq("id", weddingId).single(),
     db.from("events").select("*").eq("wedding_id", weddingId).order("sort"),
     db.from("tasks").select("*").eq("wedding_id", weddingId).order("due_date"),
@@ -58,8 +62,11 @@ export async function loadPlan(db: Db, weddingId: string): Promise<PlanData> {
     db.from("plan_generations").select("status").eq("wedding_id", weddingId).eq("status", "draft").limit(1),
     db.from("audit_events").select("entity_key, details, created_at, schedule_version").eq("wedding_id", weddingId).eq("action", "schedule_change_approved").order("created_at", { ascending: false }).limit(1),
     db.from("planner_proposals").select("*").eq("wedding_id", weddingId).order("created_at"),
+    db.from("vendors").select("*").eq("wedding_id", weddingId).order("created_at"),
+    db.from("guests").select("*").eq("wedding_id", weddingId).order("name"),
+    db.from("budget_lines").select("*").eq("wedding_id", weddingId).order("sort"),
   ]);
-  const err = w.error ?? ev.error ?? tk.error ?? dp.error ?? mem.error ?? gen.error ?? audit.error ?? props.error;
+  const err = w.error ?? ev.error ?? tk.error ?? dp.error ?? mem.error ?? gen.error ?? audit.error ?? props.error ?? vend.error ?? gst.error ?? bud.error;
   if (err || !w.data) throw new Error("Could not load your wedding. Please try again.");
 
   const eventKey = new Map((ev.data ?? []).map((e) => [e.id, e.key]));
@@ -118,6 +125,17 @@ export async function loadPlan(db: Db, weddingId: string): Promise<PlanData> {
       submitted: p.submitted_on, status: p.status as ProposalStatus, decidedAt: p.decided_at, note: p.decision_note, revision: p.revision,
       change: p.change_task_key && p.change_new_date ? { taskKey: p.change_task_key, newDate: p.change_new_date } : null, appliedVersion: p.applied_version,
     })),
+    vendors: (vend.data ?? []).map((v) => ({
+      id: v.key, name: v.name, category: v.category, contact: [v.contact_name, v.phone].filter(Boolean).join(" · "),
+      contactName: v.contact_name, phone: v.phone, email: v.email, eventIds: v.event_keys, status: v.status as Vendor["status"],
+      deliverables: v.deliverables, notes: v.notes,
+      ...(v.payment_due ? { paymentDue: { amount: Number(v.payment_amount_inr ?? 0), date: v.payment_due } } : {}),
+    })),
+    guests: (gst.data ?? []).map((g) => ({
+      id: g.id, name: g.name, phone: g.phone, city: g.city, rsvp: g.rsvp as Guest["rsvp"], events: g.event_keys, groups: g.groups, partySize: g.party_size,
+      ...(g.notes ? { notes: g.notes } : {}),
+    })),
+    budget: (bud.data ?? []).map((b) => ({ id: b.id, category: b.category, estimated: Number(b.estimated_inr), committed: Number(b.committed_inr), paid: Number(b.paid_inr) })),
   };
 }
 
