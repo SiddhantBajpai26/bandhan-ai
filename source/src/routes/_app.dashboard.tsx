@@ -136,6 +136,13 @@ function Dashboard() {
         </Panel>
       )}
 
+      {lastChange && activeAlert && (
+        <Link to="/message/$id" params={{ id: String(lastChange.version) }} className="flex items-center gap-3 rounded-2xl border bg-card p-4 text-sm shadow-soft transition hover:border-primary/40">
+          <span className="flex-1">Follow-ups for the change to <b>{lastChange.taskTitle}</b> are drafted for the people affected and need your approval.</span>
+          <span className="inline-flex items-center gap-1 font-semibold text-primary">Review follow-ups <ArrowRight className="h-4 w-4" /></span>
+        </Link>
+      )}
+
       <div className="grid gap-4 lg:grid-cols-3">
         <Panel className="lg:col-span-2">
           <div className="flex items-center justify-between">
