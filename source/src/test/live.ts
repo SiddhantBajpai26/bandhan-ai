@@ -73,5 +73,12 @@ export async function fixtureWedding(h: ReturnType<typeof liveHarness>, members:
   const created = data as { weddingId: string; generationId: string };
   const act = await h.admin.rpc("activate_plan", { p_generation: created.generationId, p_actor: members[0]!.userId });
   if (act.error) throw act.error;
+  // Real vendor records, as the seed creates them.
+  const { vendors } = await import("@/data/wedding");
+  const vr = await h.admin.from("vendors").insert(vendors.map((v) => {
+    const [contactName, phone] = v.contact.split("·").map((x) => x.trim());
+    return { wedding_id: created.weddingId, key: v.id, name: v.name, category: v.category, contact_name: contactName ?? "", phone: phone ?? "", status: v.status, event_keys: v.eventIds, deliverables: v.deliverables, notes: v.notes };
+  }));
+  if (vr.error) throw vr.error;
   return created.weddingId;
 }

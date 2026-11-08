@@ -60,7 +60,7 @@ export async function ensureChangeMessages(admin: Db, db: Db, auth: AuthContext 
   if (opts.retryAi && retryable.some((d) => Date.now() - new Date(d.updated_at).getTime() < RETRY_GAP_MS)) return { change, drafts: existing, aiError: "unavailable" };
 
   const plan = await loadPlan(db, weddingId);
-  const all = changeRecipients(change, plan.tasks, plan.people);
+  const all = changeRecipients(change, plan.tasks, plan.people, plan.vendors);
   const recipients = existing.length ? all.filter((r) => retryable.some((d) => d.recipient_key === r.key)) : all;
   if (!recipients.length) return { change, drafts: existing, aiError: null };
   const { drafts, error } = await draftWithAi(admin, weddingId, change, recipients, plan.wedding.coupleNames, plan.wedding.guestCount, opts.call);

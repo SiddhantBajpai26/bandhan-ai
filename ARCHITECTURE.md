@@ -49,7 +49,7 @@ Mutations ──▶ server fn ──▶ transaction + audit ──▶ invalidate
 
 ## Schema
 **Built (migrations 0000–0007):** `profiles`, `weddings` (+ `schedule_version`), `wedding_memberships` (role, invite email, person key; also the people list), `events`, `tasks` (+ `schedule_flag`), `dependencies`, `plan_generations`, `plan_items`, `audit_events` (append-only), `ai_outputs` (AI cache), `ai_usage` (free-tier count), `message_drafts` (follow-ups), `planner_proposals` (requests + couple decisions), `contact_submissions`. Every table has RLS; writes go through role-checked server functions.
-**Still to come:** `vendors`, `guests`, `budget_lines`, `test_checkouts`, delivery attempts (when a provider is connected). Full list: handoff §7.
+**Also built (Phase 6):** `vendors`, `guests`, `budget_lines`. **Still to come:** `test_checkouts`, delivery attempts (when a provider is connected). Full list: handoff §7.
 
 ## Env (`source/.env.local`, never committed)
 `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (server only), `SUPABASE_DB_URL` (migrations only).

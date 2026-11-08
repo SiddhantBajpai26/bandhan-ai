@@ -3,8 +3,7 @@
 import { format, parseISO } from "date-fns";
 import { z } from "zod";
 import { numbersGrounded } from "./ai-checks";
-import type { ISODate, Person, Task } from "./types";
-import { vendorById } from "./wedding";
+import type { ISODate, Person, Task, Vendor } from "./types";
 
 export interface ChangeRecord {
   version: number;
@@ -23,7 +22,7 @@ const MAX_RECIPIENTS = 5;
 const day = (d: ISODate) => format(parseISO(d), "d MMM");
 
 /** Owners of the moved tasks (not the couple, who are sending) plus the moved task's vendor. */
-export function changeRecipients(change: ChangeRecord, tasks: Task[], people: Person[]): Recipient[] {
+export function changeRecipients(change: ChangeRecord, tasks: Task[], people: Person[], vendors: Vendor[]): Recipient[] {
   const byPerson = new Map<string, Recipient>();
   let vendor: Recipient | null = null;
   for (const u of change.tasks) {
@@ -37,8 +36,9 @@ export function changeRecipients(change: ChangeRecord, tasks: Task[], people: Pe
       r.tasks.push(item);
       byPerson.set(t.ownerId, r);
     }
-    const v = t.id === change.taskKey ? vendorById(t.vendorId) : undefined;
-    if (v) vendor = { key: `vendor:${v.id}`, kind: "vendor", name: v.contact.split("·")[0]?.trim() ? `${v.contact.split("·")[0]?.trim()}, ${v.name}` : v.name, role: v.category, email: null, tasks: [item] };
+    // The wedding's real vendor record: its contact person, and email so "Open in email" works.
+    const v = t.id === change.taskKey ? vendors.find((x) => x.id === t.vendorId) : undefined;
+    if (v) vendor = { key: `vendor:${v.id}`, kind: "vendor", name: v.contactName ? `${v.contactName}, ${v.name}` : v.name, role: v.category, email: v.email || null, tasks: [item] };
   }
   return [...(vendor ? [vendor] : []), ...byPerson.values()].slice(0, MAX_RECIPIENTS);
 }

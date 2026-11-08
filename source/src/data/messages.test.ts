@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { changeUpdates } from "./change";
 import { changeRecipients, templateMessage, validateMessages, type ChangeRecord } from "./messages";
-import { dependencies, people, printingDelay, tasks } from "./wedding";
+import { dependencies, people, printingDelay, tasks, vendors as fixtureVendors } from "./wedding";
+import type { Vendor } from "./types";
+// Real vendor records carry structured contact fields (as loadPlan maps them).
+const vendors: Vendor[] = fixtureVendors.map((v) => ({ ...v, contactName: v.contact.split("·")[0]!.trim(), email: v.id === "press" ? "imran@press.example" : "" }));
 
 // The approved printing change (digital-priority), as the audit entry records it.
 const { updates } = changeUpdates(tasks, dependencies, "printing", 7, printingDelay.options[1]!.adjustments);
@@ -12,10 +15,10 @@ const change: ChangeRecord = {
 };
 
 describe("follow-up recipients", () => {
-  const recipients = changeRecipients(change, tasks, people);
+  const recipients = changeRecipients(change, tasks, people, vendors);
   it("tells the printing vendor and the owners of moved tasks, not the couple themselves", () => {
     expect(recipients.map((r) => r.key)).toEqual(["vendor:press", "arjun"]); // digital-priority moves printing (Priya) + dispatch (Arjun)
-    expect(recipients[0]).toMatchObject({ kind: "vendor", name: "Imran Khan, Kalamkari Press" });
+    expect(recipients[0]).toMatchObject({ kind: "vendor", name: "Imran Khan, Kalamkari Press", email: "imran@press.example" });
     expect(recipients[1]?.tasks.map((t) => t.key)).toEqual(["dispatch"]);
   });
   it("builds an accurate standard message from saved dates only", () => {
@@ -27,7 +30,7 @@ describe("follow-up recipients", () => {
 });
 
 describe("AI follow-up validation", () => {
-  const recipients = changeRecipients(change, tasks, people);
+  const recipients = changeRecipients(change, tasks, people, vendors);
   it("keeps drafts for real recipients with grounded numbers only", () => {
     const out = validateMessages({ messages: [
       { recipientKey: "arjun", subject: "Dispatch now from 22 Dec", body: "Hi Arjun, printing slipped a week, so dispatch moves to 22 Dec. Could you line up the courier for then?" },
