@@ -8,7 +8,7 @@ One phase per prompt. Each phase ends with a report and a `MEMORY.md` update. Ph
 | 1 | B | Identity & data foundation (auth first) | ✅ Done 2026-11-07 (email-OTP inbox test parked) |
 | 2 | C | Engine & plan | ✅ Done 2026-11-07 (browser-checked by Siddhant) |
 | 3 | D | Change & approval | ✅ Done 2026-11-07 (browser-checked by Siddhant) |
-| 4 | — | AI (Gemini) | 🟡 Code done + tested 2026-11-07; awaiting Siddhant's browser check |
+| 4 | — | AI (Gemini) + follow-ups (planner AI, AI messages, shared requests, revisions) | ✅ Done 2026-11-08 (browser-checked by Siddhant) |
 | 5 | F | Supporting screens + test checkout | — |
 | 6 | G | QA + deployment | — |
 
