@@ -47,8 +47,9 @@ Mutations ──▶ server fn ──▶ transaction + audit ──▶ invalidate
 - Actor and role always come from the session, never from a client-sent `personId`/role.
 - Every public-schema table: GRANTs + RLS + policies in the same migration.
 
-## Planned schema (Phase 1 starts it)
-`profiles`, `weddings`, `wedding_memberships` (role + invite state), `invitations`, `events`, `tasks`, `dependencies`, `vendors`, `people`, then later `plan_*`, `change_requests`, `schedule_versions`, `recovery_options`, `planner_proposals`, `proposal_decisions`, `message_drafts`, `delivery_attempts`, `guests`, `budget_lines`, `test_checkouts`, `audit_events`. Plus the existing `contact_submissions`. Full list: handoff §7.
+## Schema
+**Built (migrations 0000–0007):** `profiles`, `weddings` (+ `schedule_version`), `wedding_memberships` (role, invite email, person key; also the people list), `events`, `tasks` (+ `schedule_flag`), `dependencies`, `plan_generations`, `plan_items`, `audit_events` (append-only), `ai_outputs` (AI cache), `ai_usage` (free-tier count), `message_drafts` (follow-ups), `contact_submissions`. Every table has RLS; writes go through role-checked server functions.
+**Still to come:** `planner_proposals` / `proposal_decisions`, `vendors`, `guests`, `budget_lines`, `test_checkouts`, delivery attempts (when a provider is connected). Full list: handoff §7.
 
 ## Env (`source/.env.local`, never committed)
 `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (server only), `SUPABASE_DB_URL` (migrations only).
