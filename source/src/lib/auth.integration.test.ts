@@ -159,7 +159,8 @@ describe.skipIf(!enabled)("auth + membership gate (live Supabase)", () => {
     it("serves /planner to the Planner and keeps them out of couple screens", async ({ skip }) => {
       if (!up) skip();
       expect((await get("/planner", planner.cookie)).status).toBe(200);
-      expect((await get("/budget", planner.cookie)).headers.get("location")).toContain("/planner");
+      expect((await get("/team", planner.cookie)).headers.get("location")).toContain("/planner");
+      expect((await get("/budget", planner.cookie)).status).toBe(200); // view-only
       expect((await get("/planner", couple.cookie)).headers.get("location")).toContain("/dashboard");
     });
     it("serves the dashboard to the Couple and sends outsiders to /welcome", async ({ skip }) => {

@@ -50,6 +50,9 @@ const plannerNav = [
   { to: "/planner", label: "My Tasks", icon: CheckSquare },
   { to: "/graph", label: "Wedding Graph", icon: Network },
   { to: "/vendors", label: "Vendors", icon: Store },
+  { to: "/events", label: "Events", icon: CalendarRange },
+  { to: "/guests", label: "Guests", icon: Users },
+  { to: "/budget", label: "Budget (view only)", icon: Wallet },
   { to: "/approvals", label: "Approvals (sent)", icon: ShieldCheck },
 ] as const;
 

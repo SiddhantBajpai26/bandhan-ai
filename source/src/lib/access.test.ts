@@ -15,7 +15,8 @@ describe("decideAccess", () => {
   });
   it("blocks wrong-role paths and points to the role's home", () => {
     expect(decideAccess(member("Family"), "/dashboard")).toEqual({ status: "forbidden", home: "/my-tasks" });
-    expect(decideAccess(member("Planner"), "/budget")).toEqual({ status: "forbidden", home: "/planner" });
+    expect(decideAccess(member("Planner"), "/dashboard")).toEqual({ status: "forbidden", home: "/planner" });
+    expect(decideAccess(member("Planner"), "/budget").status).toBe("ok"); // view-only
     expect(decideAccess(member("Couple"), "/planner")).toEqual({ status: "forbidden", home: "/dashboard" });
   });
   it("allows the role's own screens", () => {
